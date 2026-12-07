@@ -4,6 +4,7 @@
 // - A demo shop sells over x402. When an insured agent pays twice for the same order, Kuasa finds the pair on-chain
 //   and pays the claim in IDRX (rupiah stablecoin) to the policy's beneficiary, from a reserve converted on Textile FX.
 import express from 'express';
+import seed from '../data/policies.json' with { type: 'json' };
 import { fileURLToPath } from 'node:url';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { erc20Abi, getAddress, parseAbiItem } from 'viem';
@@ -40,7 +41,7 @@ const server = new x402ResourceServer(facilitator).register(NETWORK, new ServerS
 // --- state ---
 const SEED = new URL('../data/policies.json', import.meta.url);
 const DB = process.env.VERCEL ? '/tmp/policies.json' : SEED; // serverless: the repo's record is read-only, new entries go to /tmp
-const db = existsSync(DB) ? JSON.parse(readFileSync(DB, 'utf8')) : existsSync(SEED) ? JSON.parse(readFileSync(SEED, 'utf8')) : { policies: [], claims: [], refused: [] };
+const db = existsSync(DB) ? JSON.parse(readFileSync(DB, 'utf8')) : structuredClone(seed); // the record as of the last commit, inlined when bundled
 const save = () => { try { writeFileSync(DB, JSON.stringify(db, null, 2)); } catch {} };
 
 // --- Self Agent ID: decides who gets served ---
