@@ -1,0 +1,44 @@
+// Kuasa's claims payouts from an Altana smart agentic wallet: the operator (the person) grants the claims agent a
+// session key with an IDRX spend cap per day, an allowlist of one contract (IDRX) and an expiry; the agent pays a claim
+// inside that cap; the operator can revoke the key in one transaction.
+// Usage: node src/altana.mjs grant | pay <to> <idrx units> | revoke | quote
+import { readFileSync, writeFileSync, existsSync } from 'node:fs';
+import { createClient, CELO, signerFromPrivateKey, serializeSession, deserializeSession } from '@altananetwork/sdk';
+import { encodeFunctionData, erc20Abi, getAddress } from 'viem';
+import { generatePrivateKey } from 'viem/accounts';
+import { IDRX, TAG } from './chain.mjs';
+
+const ENV = new URL('../.env', import.meta.url);
+const env = readFileSync(ENV, 'utf8');
+const admin = signerFromPrivateKey(env.match(/AGENT_KEY=(0x[0-9a-fA-F]{64})/)[1]); // the operator: the person who grants
+const sessionKey = env.match(/ALTANA_SESSION_KEY=(0x[0-9a-fA-F]{64})/)?.[1] ?? generatePrivateKey();
+if (!/ALTANA_SESSION_KEY=/.test(env)) writeFileSync(ENV, `${env.trimEnd()}\nALTANA_SESSION_KEY=${sessionKey}\n`);
+const SESSION_FILE = new URL('../.altana-session.json', import.meta.url); // the serialized session: secret, gitignored
+
+const client = createClient({ chains: [CELO], appCode: TAG, agentIdentity: false });
+const wallet = await client.createWallet({ signer: admin });
+const permissions = {
+  calls: [{ to: IDRX }],                                   // allowlist: the IDRX token contract only
+  spend: [{ token: IDRX, limit: 500_000n, period: 'day' }], // cap: 5,000 IDRX per day (2 decimals)
+};
+const expiry = Math.floor(Date.now() / 1000) + 30 * 86_400;  // 30 days
+const big = (_, v) => (typeof v === 'bigint' ? v.toString() : v);
+
+const [cmd, a, b] = process.argv.slice(2);
+if (cmd === 'quote') console.log(JSON.stringify(await client.quoteGrantSession({ wallet, signer: admin, permissions, expiry }), big).slice(0, 800));
+if (cmd === 'grant') {
+  const session = await client.grantSession({ wallet, signer: admin, sessionSigner: signerFromPrivateKey(sessionKey), permissions, expiry });
+  writeFileSync(SESSION_FILE, serializeSession(session));
+  console.log(JSON.stringify({ wallet: wallet.address, grantTx: session.transactionHash, permissions, expiry }, big));
+}
+if (cmd === 'pay') {
+  if (!existsSync(SESSION_FILE)) throw new Error('grant first');
+  const session = deserializeSession(readFileSync(SESSION_FILE, 'utf8'));
+  const data = encodeFunctionData({ abi: erc20Abi, functionName: 'transfer', args: [getAddress(a), BigInt(b)] });
+  const r = await client.execute({ session, calls: [{ to: IDRX, value: 0n, data }] });
+  console.log(JSON.stringify(r, big).slice(0, 600));
+}
+if (cmd === 'revoke') {
+  const session = deserializeSession(readFileSync(SESSION_FILE, 'utf8'));
+  console.log(JSON.stringify(await client.revokeSession({ wallet, signer: admin, session }), big).slice(0, 600));
+}
