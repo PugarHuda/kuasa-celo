@@ -77,7 +77,7 @@ The shopping agent's key comes from its Self Agent ID registration (`.self/agent
 - **Stablecoin Corridors (Textile FX).** USD₮ → IDRX on Textile FX funds the claims reserve; claims reach the policy's beneficiary in IDRX.
 - **Agent Vault: Online & Onchain Checkouts.** The shopping agent signs in to Kuasa's policyholder portal (`/portal`, a plain username and password page) through Agent Vault: it fills the form with mock tokens and the vault's proxy types the real password, which the agent never sees (`src/vault-signin.mjs`). It pays on-chain over x402 under a spend cap.
 
-- **Altana Smart Agentic Wallets.** Claims payouts from an Altana smart agentic wallet (`0x79C3aE79B73335Fcb01D1aF9B0E0a49f3C85ECE3`, EIP-7702) under a session key the operator grants: allowlist = the IDRX contract only, cap = 5,000 IDRX per day, expiry = 30 days (`src/altana.mjs`). A claim was paid through the session key; a second payment past the cap was refused by Altana (`ExceededSpendLimit`); the key was revoked in one transaction. See EVIDENCE.md.
+- **Altana Smart Agentic Wallets.** Claims payouts from an Altana smart agentic wallet (`0x79C3aE79B73335Fcb01D1aF9B0E0a49f3C85ECE3`, EIP-7702) under a session key the operator grants: allowlist = the IDRX contract only, cap = 5,000 IDRX per day, expiry = 30 days (`src/altana.mjs`). A claim was paid through the session key; a second payment past the cap was refused by Altana (`ExceededSpendLimit`); the key was revoked in one transaction. The sweep pays claims through the session key whenever one is granted; after the revoke, Altana refused the old key on claim 3. See EVIDENCE.md.
 
 ## Honest status
 
@@ -88,6 +88,6 @@ Built and run on 7 Dec 2026. Every wallet in the run is ours (listed on the live
 - **More kinds of mistake.** A payment to a shop outside what the owner allowed (a signed spending mandate), a payment above a per-order cap, a refund that never came. The first Kuasa, on Concordium, already covers these.
 - **A market of insurers.** Several insurers quoting the same cover, each posting a bond that anyone can slash when an approved claim stays unpaid (built on Concordium; to port).
 - **Shops that read the record.** The demo shop already limits an agent with three claims on its ERC-8004 record; the same check is a few lines in any x402 seller.
-- **Every claims payout through the Altana session key**, not only the demonstrated one: the sweep calls `client.execute` with the session instead of the insurer's own wallet.
+- **A fresh Altana session.** The sweep already pays every claim through the Altana session key when one is granted (`payIdrx` in `src/altana.mjs`), and falls back to the reserve wallet otherwise. Ours was revoked on purpose, and claim 3 shows the revoke holding: Altana refused the old key and the claim was paid from the reserve. A new grant needs about 11 CELO for Altana's key registration.
 - **Local currencies beyond IDRX**: cNGN, wBRL and the other Textile corridors, chosen from the policyholder's country.
 

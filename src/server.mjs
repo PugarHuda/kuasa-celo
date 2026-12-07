@@ -62,6 +62,7 @@ const BASE = 20_000n; // 2% of 1 USD₮ of cover for 7 days
 const REPUTATION = '0x8004BAa17C55a88189AE136b182e5fdA19dE9b63';
 const repAbi = parseAbi([
   'function getSummary(uint256 agentId, address[] clientAddresses, string tag1, string tag2) view returns (uint64 count, int128 summaryValue, uint8 summaryValueDecimals)',
+  'function readAllFeedback(uint256 agentId, address[] clientAddresses, string tag1, string tag2, bool includeRevoked) view returns (address[] clients, uint64[] feedbackIndexes, int128[] values, uint8[] valueDecimals, string[] tag1s, string[] tag2s, bool[] revokedStatuses)',
   'function getClients(uint256 agentId) view returns (address[])',
   'function giveFeedback(uint256 agentId, int128 value, uint8 valueDecimals, string tag1, string tag2, string endpoint, string feedbackURI, bytes32 feedbackHash)',
 ]);
@@ -72,9 +73,9 @@ async function claimsOnRecord(addr) {
   if (!id) return { erc8004: null, claims: 0 };
   const clients = await pub.readContract({ address: REPUTATION, abi: repAbi, functionName: 'getClients', args: [BigInt(id)] }).catch(() => []);
   if (!clients.length) return { erc8004: id, claims: 0 };
-  const [count, value] = await pub.readContract({ address: REPUTATION, abi: repAbi, functionName: 'getSummary', args: [BigInt(id), clients, 'insurance-claims', ''] }).catch(() => [0n, 0n]);
-  // entries carry the number of claims they record (the first recorded two); the record is their sum
-  return { erc8004: id, claims: Math.max(Number(count), Number(value) * Number(count)) };
+  // getSummary averages (and truncates: entries of 2 and 1 give 1), so the record is the sum of every unrevoked entry
+  const [, , values] = await pub.readContract({ address: REPUTATION, abi: repAbi, functionName: 'readAllFeedback', args: [BigInt(id), clients, 'insurance-claims', '', false] }).catch(() => [[], [], []]);
+  return { erc8004: id, claims: values.reduce((n, v) => n + Number(v), 0) };
 }
 /** The premium for a verified agent, with every factor that moved it. */
 async function priceFor(agent) {
@@ -171,7 +172,7 @@ app.get('/shop/bread', selfGate, notPaused);
 
 app.use(paymentMiddleware({
   'GET /cover/buy': { accepts: [{ scheme: 'exact', network: NETWORK, payTo: INSURER, price: async (ctx) => usdt((await priceFor(ctx.adapter.req.agent)).premium) }], description: 'Kuasa cover: 1 USD₮ for 7 days, claims paid in IDRX' },
-  'GET /shop/bread': { accepts: [{ scheme: 'exact', network: NETWORK, payTo: SHOP, price: usdt('100000') }], description: 'A loaf of bread, 0.10 USD₮' },
+  'GET /shop/bread': { accepts: [{ scheme: 'exact', network: NETWORK, payTo: SHOP, price: usdt('10000') }], description: 'A loaf of bread, 0.01 USD₮' },
 }, server));
 
 app.get('/cover/buy', async (req, res) => {
@@ -182,7 +183,7 @@ app.get('/cover/buy', async (req, res) => {
 });
 
 app.get('/shop/bread', (_req, res) => {
-  res.json({ ok: true, item: 'bread', price: '0.10 USD₮' });
+  res.json({ ok: true, item: 'bread', price: '0.01 USD₮' });
   setTimeout(() => sweep().catch((e) => console.log('[sweep]', e.message)), 8_000);
 });
 
@@ -213,9 +214,12 @@ async function sweep() {
         rate = await idrxPerUsdt();
         idrx = (loss * rate) / 1_000_000n; // IDRX has 2 decimals
       }
-      const hash = await wallet.writeContract({ address: IDRX, abi: erc20Abi, functionName: 'transfer', args: [p.beneficiary, idrx] });
+      // the payout leaves the Altana claims wallet through its session key (cap 5,000 IDRX a day, IDRX only); the EOA reserve is the fallback
+      const altana = process.env.VERCEL ? null : await import('./altana.mjs').catch(() => null);
+      let via = 'altana', hash = altana?.altanaReady() ? await altana.payIdrx(p.beneficiary, idrx).catch((e) => console.log('[altana]', e.shortMessage ?? e.message)) : null;
+      if (!hash) { via = 'reserve'; hash = await wallet.writeContract({ address: IDRX, abi: erc20Abi, functionName: 'transfer', args: [p.beneficiary, idrx] }); }
       await pub.waitForTransactionReceipt({ hash });
-      Object.assign(claim, { payoutTx: hash, idrx: idrx.toString(), rate: rate.toString(), ...(swapTx ? { swapTx } : {}) });
+      Object.assign(claim, { via, payoutTx: hash, idrx: idrx.toString(), rate: rate.toString(), ...(swapTx ? { swapTx } : {}) });
       p.paid = (BigInt(p.paid) + loss).toString(); save();
       // the claim goes on the agent's public record, where other insurers and shops can read it
       const id = db.erc8004[getAddress(p.agent)];

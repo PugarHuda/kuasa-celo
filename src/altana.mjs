@@ -3,6 +3,7 @@
 // inside that cap; the operator can revoke the key in one transaction.
 // Usage: node src/altana.mjs grant | pay <to> <idrx units> | revoke | quote
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
+import { pathToFileURL } from 'node:url';
 import { createClient, CELO, signerFromPrivateKey, serializeSession, deserializeSession } from '@altananetwork/sdk';
 import { encodeFunctionData, erc20Abi, getAddress } from 'viem';
 import { generatePrivateKey } from 'viem/accounts';
@@ -24,20 +25,23 @@ const permissions = {
 const expiry = Math.floor(Date.now() / 1000) + 30 * 86_400;  // 30 days
 const big = (_, v) => (typeof v === 'bigint' ? v.toString() : v);
 
-const [cmd, a, b] = process.argv.slice(2);
+/** A claim payout through the session key: Altana's on-chain policy refuses anything over the daily cap or to another contract. */
+export async function payIdrx(to, amount) {
+  const session = deserializeSession(JSON.parse(readFileSync(SESSION_FILE, 'utf8')), signerFromPrivateKey(sessionKey));
+  const data = encodeFunctionData({ abi: erc20Abi, functionName: 'transfer', args: [getAddress(to), BigInt(amount)] });
+  const r = await client.execute({ session, calls: [{ to: IDRX, value: 0n, data }], feeToken: USDT });
+  return r.transactionHash ?? r.hash ?? r.txHash;
+}
+export const altanaReady = () => existsSync(SESSION_FILE);
+
+const [cmd, a, b] = process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href ? process.argv.slice(2) : []; // CLI only when run directly
 if (cmd === 'quote') console.log(JSON.stringify(await client.quoteGrantSession({ wallet, signer: admin, permissions, expiry, feeToken: USDT }), big));
 if (cmd === 'grant') {
   const session = await client.grantSession({ wallet, signer: admin, sessionSigner: signerFromPrivateKey(sessionKey), permissions, expiry, feeToken: USDT });
   writeFileSync(SESSION_FILE, JSON.stringify(serializeSession(session)));
   console.log(JSON.stringify({ wallet: wallet.address, grantTx: session.transactionHash, permissions, expiry }, big));
 }
-if (cmd === 'pay') {
-  if (!existsSync(SESSION_FILE)) throw new Error('grant first');
-  const session = deserializeSession(JSON.parse(readFileSync(SESSION_FILE, 'utf8')), signerFromPrivateKey(sessionKey));
-  const data = encodeFunctionData({ abi: erc20Abi, functionName: 'transfer', args: [getAddress(a), BigInt(b)] });
-  const r = await client.execute({ session, calls: [{ to: IDRX, value: 0n, data }], feeToken: USDT });
-  console.log(JSON.stringify(r, big).slice(0, 600));
-}
+if (cmd === 'pay') console.log(await payIdrx(a, b));
 if (cmd === 'revoke') {
   const session = deserializeSession(JSON.parse(readFileSync(SESSION_FILE, 'utf8')), signerFromPrivateKey(sessionKey));
   console.log(JSON.stringify(await client.revokeSession({ wallet, signer: admin, session, feeToken: USDT }), big).slice(0, 600));

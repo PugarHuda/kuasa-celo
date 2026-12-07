@@ -23,6 +23,18 @@
       "from": 1796617748628,
       "fromBlock": "84716988",
       "until": 1797222548844
+    },
+    {
+      "premium": "40000",
+      "id": 3,
+      "agent": "0xA65E861b074c512Eb6EcDB328465fbB100c7072A",
+      "selfAgentId": "295",
+      "beneficiary": "0xca266031F900E61120CB1FfA809D716fF2E63E04",
+      "limit": "1000000",
+      "paid": "10000",
+      "from": 1796630512891,
+      "fromBlock": "84729753",
+      "until": 1797235313108
     }
   ],
   "claims": [
@@ -47,8 +59,24 @@
       "payoutTx": "0x3a14bc504b48607f324afce033356eda99385e5a47b4a67209b956995b570c57",
       "idrx": "184987",
       "rate": "1849873"
+    },
+    {
+      "id": 3,
+      "policy": 3,
+      "txA": "0xd34450118fdc0ffd9bc7c4c31fcd3b3b2d34f3c69ddf9894fd7bf1fa4a9f8785",
+      "txB": "0xf016f4c1f13194ba4269231d71ec89e530944fb578fbf6038e8cd91869e0ccd2",
+      "loss": "10000",
+      "at": 1796630529128,
+      "via": "reserve",
+      "payoutTx": "0x740a2c1addb35a89b68f5f5139bf8a8fcae302ff275583ffaa001a987e9efdf9",
+      "idrx": "18536",
+      "rate": "1853611",
+      "feedbackTx": "0xbe2f848bffd315e6a7005a0bd2df4a762727300baedacc950ae697b83b6dc2cf"
     }
   ],
   "refused": [],
-  "paused": {}
+  "paused": {},
+  "erc8004": {
+    "0xA65E861b074c512Eb6EcDB328465fbB100c7072A": "10314"
+  }
 }

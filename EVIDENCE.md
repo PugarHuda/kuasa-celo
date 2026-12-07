@@ -25,6 +25,11 @@ Every row is a Celo mainnet transaction. "Tag" is what `verifyTx` from `@celo/at
 | Altana: the operator grants the claims session key (allowlist IDRX, 5,000 IDRX/day, 30 days) and registers it in the KeyStore | [0x2a02c67d…](https://celoscan.io/tx/0x2a02c67d1473aaf1b5f9bdd532eb1067bb665fe91b24dca732aebb3b24cac509) | success | none |
 | Altana: a claim paid through the session key, 1,000 IDRX to the agent's owner | [0xd97e3ccd…](https://celoscan.io/tx/0xd97e3ccd28692c4fcd24b9452e0d7370d4a11d936c4f6e7688a9647188f70722) | success | altana, celo_d466f29d6df4 |
 | Altana: the operator revokes the session key in one transaction (a payment past the cap had been refused: ExceededSpendLimit) | [0xa70a2c83…](https://celoscan.io/tx/0xa70a2c83ec8b8b06368e99a6e1c0f0d5be13a81b9878aecf76f872096935ceb8) | success | none |
+| x402 premium, round 3: agent #295 pays 0.04 USD₮ (2 claims on its ERC-8004 record doubled the price), policy 3 | [0xf006b124…](https://celoscan.io/tx/0xf006b1245cd785854d658c081de84d9fcf1bd6b9f8d6a419b1a60fb1a9651867) | success | celo_d466f29d6df4 |
+| x402: a loaf (0.01 USD₮), round 3 | [0xd3445011…](https://celoscan.io/tx/0xd34450118fdc0ffd9bc7c4c31fcd3b3b2d34f3c69ddf9894fd7bf1fa4a9f8785) | success | celo_d466f29d6df4 |
+| x402: the same loaf again (the mistake), round 3 | [0xf016f4c1…](https://celoscan.io/tx/0xf016f4c1f13194ba4269231d71ec89e530944fb578fbf6038e8cd91869e0ccd2) | success | celo_d466f29d6df4 |
+| Claim 3 paid in IDRX (185.36) by the sweep; the revoked Altana key was refused first ("Key hash … is unknown"), so it fell back to the reserve | [0x740a2c1a…](https://celoscan.io/tx/0x740a2c1addb35a89b68f5f5139bf8a8fcae302ff275583ffaa001a987e9efdf9) | success | celo_d466f29d6df4 |
+| Claim 3 on agent #10314 ERC-8004 reputation, written by the sweep; the shop now refuses the agent (403, 3 claims) | [0xbe2f848b…](https://celoscan.io/tx/0xbe2f848bffd315e6a7005a0bd2df4a762727300baedacc950ae697b83b6dc2cf) | success | celo_d466f29d6df4 |
 
 Agents: Kuasa (ERC-8004 #10310) `0x46Fd29A2fF04AC7cD49f8ffebed296052e4C1a56`; shopping agent (Self Agent ID #295) `0xA65E861b074c512Eb6EcDB328465fbB100c7072A`; demo shop `0x15ac67F37c196b593922187e352dd5D4B6E6082B`.
 
