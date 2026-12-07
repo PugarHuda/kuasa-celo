@@ -1,6 +1,6 @@
 // One place where the agent's wallet client is built: every transaction carries the event's ERC-8021 attribution tag.
 import { readFileSync } from 'node:fs';
-import { createPublicClient, createWalletClient, http } from 'viem';
+import { createPublicClient, createWalletClient, fallback, http } from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';
 import { celo } from 'viem/chains';
 import { withAttribution } from '@celo/attribution-tags';
@@ -19,7 +19,7 @@ const shopKey = env('SHOP_KEY');
 // Without keys (the public, read-only deployment) Kuasa still answers: the Self gate and the 402 terms need no signer.
 export const account = key ? privateKeyToAccount(key) : { address: '0x46Fd29A2fF04AC7cD49f8ffebed296052e4C1a56' };
 export const shop = shopKey ? privateKeyToAccount(shopKey) : { address: '0x15ac67F37c196b593922187e352dd5D4B6E6082B' };
-export const pub = createPublicClient({ chain: celo, transport: http(RPC) });
+export const pub = createPublicClient({ chain: celo, transport: fallback([http(RPC), http('https://celo-rpc.publicnode.com')]) }); // forno sometimes refuses cloud IPs
 const base = key ? createWalletClient({ account, chain: celo, transport: http(RPC) }).extend(withAttribution(TAG)) : null;
 export const wallet = base && {
   ...base,

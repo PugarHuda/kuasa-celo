@@ -27,6 +27,10 @@
     {
       "source": "/owner/resume",
       "destination": "/api/index.mjs"
+    },
+    {
+      "source": "/mcp",
+      "destination": "/api/index.mjs"
     }
   ],
   "framework": null,

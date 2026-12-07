@@ -25,6 +25,11 @@ It is the Celo version of [Kuasa Cover](https://github.com/PugarHuda/kuasa), fir
 
 The run's transactions are listed in [EVIDENCE.md](EVIDENCE.md). Demo video: [kuasa-celo.vercel.app/demo.mp4](https://kuasa-celo.vercel.app/demo.mp4). Live app: [kuasa-celo.vercel.app](https://kuasa-celo.vercel.app).
 
+## Try it
+
+- Live app: https://kuasa-celo.vercel.app (the Self gate button; claims with their proof at /claims.html)
+- From your own Claude: `claude mcp add --transport http kuasa https://kuasa-celo.vercel.app/mcp`, then ask it about Kuasa's claims, an agent's ERC-8004 claims record, or to try the gate.
+
 ## How it works
 
 ```

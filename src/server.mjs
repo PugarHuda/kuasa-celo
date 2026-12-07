@@ -62,6 +62,7 @@ const BASE = 20_000n; // 2% of 1 USD₮ of cover for 7 days
 const REPUTATION = '0x8004BAa17C55a88189AE136b182e5fdA19dE9b63';
 const repAbi = parseAbi([
   'function getSummary(uint256 agentId, address[] clientAddresses, string tag1, string tag2) view returns (uint64 count, int128 summaryValue, uint8 summaryValueDecimals)',
+  'function getClients(uint256 agentId) view returns (address[])',
   'function giveFeedback(uint256 agentId, int128 value, uint8 valueDecimals, string tag1, string tag2, string endpoint, string feedbackURI, bytes32 feedbackHash)',
 ]);
 db.erc8004 ??= { '0xA65E861b074c512Eb6EcDB328465fbB100c7072A': '10314' }; // agent address -> its ERC-8004 id (the registry has no reverse lookup)
@@ -69,7 +70,9 @@ db.erc8004 ??= { '0xA65E861b074c512Eb6EcDB328465fbB100c7072A': '10314' }; // age
 async function claimsOnRecord(addr) {
   const id = db.erc8004[getAddress(addr)];
   if (!id) return { erc8004: null, claims: 0 };
-  const [count, value] = await pub.readContract({ address: REPUTATION, abi: repAbi, functionName: 'getSummary', args: [BigInt(id), [], 'insurance-claims', ''] }).catch(() => [0n, 0n]);
+  const clients = await pub.readContract({ address: REPUTATION, abi: repAbi, functionName: 'getClients', args: [BigInt(id)] }).catch(() => []);
+  if (!clients.length) return { erc8004: id, claims: 0 };
+  const [count, value] = await pub.readContract({ address: REPUTATION, abi: repAbi, functionName: 'getSummary', args: [BigInt(id), clients, 'insurance-claims', ''] }).catch(() => [0n, 0n]);
   // entries carry the number of claims they record (the first recorded two); the record is their sum
   return { erc8004: id, claims: Math.max(Number(count), Number(value) * Number(count)) };
 }
@@ -105,6 +108,36 @@ app.use((req, _res, next) => { if (!req.rawBody) req.rawBody = Buffer.alloc(0); 
 
 app.get('/api', (_req, res) => res.json({ name: 'Kuasa', erc8004: { registry: '0x8004A169FB4a3325136EB29fA0ceB6D2e539a432', agentId: 10310 }, insurer: INSURER, premium: '0.02 USD₮', cover: '1 USD₮ for 7 days', claimsPaidIn: 'IDRX' }));
 app.get('/policies', (_req, res) => res.json(db));
+
+// --- MCP (streamable HTTP, JSON responses): a judge's Claude can read Kuasa and try the gate.
+// claude mcp add --transport http kuasa https://kuasa-celo.vercel.app/mcp
+const MCP_TOOLS = [
+  { name: 'kuasa_overview', description: 'What Kuasa is, its agents on Celo mainnet (ERC-8004 ids, Self Agent ID), prices and the attribution tag.', inputSchema: { type: 'object', properties: {} } },
+  { name: 'kuasa_claims', description: 'Every policy and claim Kuasa has paid: the duplicate payment pair, the IDRX payout and the Celoscan links.', inputSchema: { type: 'object', properties: {} } },
+  { name: 'kuasa_agent_record', description: "Read an agent's public claims record from the ERC-8004 Reputation Registry on Celo mainnet (the record Kuasa prices from and the shop limits on).", inputSchema: { type: 'object', properties: { agent: { type: 'string', description: 'agent address, e.g. 0xA65E861b074c512Eb6EcDB328465fbB100c7072A' } }, required: ['agent'] } },
+  { name: 'kuasa_try_gate', description: 'Ask Kuasa for cover without a Self Agent ID signature, as an unverified agent would, and see the refusal (nothing is paid).', inputSchema: { type: 'object', properties: {} } },
+];
+const tx = (h) => (h ? `https://celoscan.io/tx/${h}` : null);
+async function mcpTool(name, args = {}) {
+  if (name === 'kuasa_overview') return { name: 'Kuasa', what: 'Insurance for AI agents on Celo mainnet: only agents a verified person stands behind (Self Agent ID, 18+) can buy cover, over x402; Self Agent ID also sets the price; a double payment is found on-chain and paid in IDRX (Textile FX); the agent is then paused until its owner resumes it; claims go on the ERC-8004 reputation of the agent.', insurer: { wallet: INSURER, erc8004: 10310 }, shoppingAgent: { wallet: '0xA65E861b074c512Eb6EcDB328465fbB100c7072A', selfAgentId: 295, erc8004: 10314 }, altanaClaimsWallet: '0x79C3aE79B73335Fcb01D1aF9B0E0a49f3C85ECE3', attributionTag: 'celo_d466f29d6df4', basePremium: '0.02 USD₮ for 1 USD₮ of cover, 7 days', live: 'https://kuasa-celo.vercel.app', claimsPage: 'https://kuasa-celo.vercel.app/claims.html', evidence: 'https://github.com/PugarHuda/kuasa-celo/blob/master/EVIDENCE.md' };
+  if (name === 'kuasa_claims') return db.claims.map((c) => ({ claim: c.id, policy: c.policy, loss: `${Number(c.loss) / 1e6} USD₮`, paid: `${Number(c.idrx) / 100} IDRX`, firstPayment: tx(c.txA), duplicate: tx(c.txB), payout: tx(c.payoutTx), recorded: tx(c.feedbackTx) }));
+  if (name === 'kuasa_agent_record') { const r = await claimsOnRecord(getAddress(String(args.agent))); return { ...r, shopLimitsAt: SHOP_CLAIM_LIMIT, registry: REPUTATION, tag: 'insurance-claims' }; }
+  if (name === 'kuasa_try_gate') { const r = await fetch(`https://kuasa-celo.vercel.app/cover/buy?beneficiary=${INSURER}`); return { status: r.status, body: await r.text(), meaning: 'refused before any payment: no Self Agent ID signature' }; }
+  throw new Error(`unknown tool ${name}`);
+}
+app.post('/mcp', async (req, res) => {
+  const { id, method, params } = req.body ?? {};
+  const reply = (result) => res.json({ jsonrpc: '2.0', id, result });
+  try {
+    if (method === 'initialize') return reply({ protocolVersion: params?.protocolVersion ?? '2025-06-18', capabilities: { tools: {} }, serverInfo: { name: 'kuasa', version: '1.0.0' } });
+    if (method?.startsWith('notifications/')) return res.status(202).end();
+    if (method === 'ping') return reply({});
+    if (method === 'tools/list') return reply({ tools: MCP_TOOLS });
+    if (method === 'tools/call') return reply({ content: [{ type: 'text', text: JSON.stringify(await mcpTool(params.name, params.arguments), null, 2) }] });
+    res.json({ jsonrpc: '2.0', id, error: { code: -32601, message: `method not found: ${method}` } });
+  } catch (e) { reply({ content: [{ type: 'text', text: String(e.message) }], isError: true }); }
+});
+app.get('/mcp', (_req, res) => res.status(405).set('allow', 'POST').end());
 
 // --- the policyholder portal: a plain sign-in page, where an agent signs in through Agent Vault without seeing the password ---
 const PORTAL_USER = 'pugar';
