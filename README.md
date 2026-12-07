@@ -29,6 +29,7 @@ The run's transactions are listed in [EVIDENCE.md](EVIDENCE.md). Demo video: [ku
 ## Try it
 
 - Live app: https://kuasa-celo.vercel.app (the Self gate button; claims with their proof at /claims.html)
+- Owners: https://kuasa-celo.vercel.app/owner.html (your insured agents, their claims and ERC-8004 record, paused or not, and a wallet-signed resume)
 - Before paying: https://kuasa-celo.vercel.app/check?agent=0xA65E861b074c512Eb6EcDB328465fbB100c7072A&to=0x79C3aE79B73335Fcb01D1aF9B0E0a49f3C85ECE3&amount=10000
 - From your own Claude: `claude mcp add --transport http kuasa https://kuasa-celo.vercel.app/mcp`, then ask it about Kuasa's claims, an agent's ERC-8004 claims record, or to try the gate.
 
