@@ -8,7 +8,7 @@ import seed from '../data/policies.json' with { type: 'json' };
 import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
-import { erc20Abi, getAddress, parseAbiItem, verifyMessage } from 'viem';
+import { erc20Abi, getAddress, keccak256, parseAbi, parseAbiItem, toHex, verifyMessage } from 'viem';
 import { x402Facilitator } from '@x402/core/facilitator';
 import { paymentMiddleware, x402ResourceServer } from '@x402/express';
 import { ExactEvmScheme as ServerScheme } from '@x402/evm/exact/server';
@@ -58,19 +58,41 @@ const selfGate = (req, res, next) => verifier.auth()(req, res, (err) => {
 
 // --- underwriting: Self Agent ID decides who is served, and also the price and who is stopped ---
 const BASE = 20_000n; // 2% of 1 USD₮ of cover for 7 days
+// --- the agent's public claims record: ERC-8004 Reputation Registry, feedback tagged insurance-claims ---
+const REPUTATION = '0x8004BAa17C55a88189AE136b182e5fdA19dE9b63';
+const repAbi = parseAbi([
+  'function getSummary(uint256 agentId, address[] clientAddresses, string tag1, string tag2) view returns (uint64 count, int128 summaryValue, uint8 summaryValueDecimals)',
+  'function giveFeedback(uint256 agentId, int128 value, uint8 valueDecimals, string tag1, string tag2, string endpoint, string feedbackURI, bytes32 feedbackHash)',
+]);
+db.erc8004 ??= { '0xA65E861b074c512Eb6EcDB328465fbB100c7072A': '10314' }; // agent address -> its ERC-8004 id (the registry has no reverse lookup)
+/** Claims recorded on-chain against this agent by any insurer that writes the insurance-claims tag (one entry per claim). */
+async function claimsOnRecord(addr) {
+  const id = db.erc8004[getAddress(addr)];
+  if (!id) return { erc8004: null, claims: 0 };
+  const [count, value] = await pub.readContract({ address: REPUTATION, abi: repAbi, functionName: 'getSummary', args: [BigInt(id), [], 'insurance-claims', ''] }).catch(() => [0n, 0n]);
+  // entries carry the number of claims they record (the first recorded two); the record is their sum
+  return { erc8004: id, claims: Math.max(Number(count), Number(value) * Number(count)) };
+}
 /** The premium for a verified agent, with every factor that moved it. */
-function priceFor(agent) {
+async function priceFor(agent) {
   const factors = [{ name: 'base', x: 1, why: '2% of the 1 USD₮ limit, 7 days' }];
   const n = Number(agent.agentCount ?? 1n);
   if (n > 1) factors.push({ name: 'agents per person', x: 1 + 0.25 * (n - 1), why: `the person behind it runs ${n} Self agents` });
   if (agent.credentials?.ofac?.some?.(Boolean)) factors.push({ name: 'sanctions screening proven', x: 0.9, why: 'OFAC check disclosed in the Self proof' });
-  const claims = db.claims.filter((c) => c.payoutTx && db.policies.find((p) => p.id === c.policy)?.agent === getAddress(agent.address)).length;
-  if (claims) factors.push({ name: 'claims history', x: 1 + 0.5 * claims, why: `${claims} paid claim(s) on this agent` });
+  const local = db.claims.filter((c) => c.payoutTx && db.policies.find((p) => p.id === c.policy)?.agent === getAddress(agent.address)).length;
+  const record = await claimsOnRecord(agent.address);
+  const claims = Math.max(local, record.claims);
+  if (claims) factors.push({ name: 'claims history', x: 1 + 0.5 * claims, why: `${claims} paid claim(s): ${record.erc8004 ? `ERC-8004 #${record.erc8004} reputation record` : 'Kuasa book'}` });
   const x = factors.reduce((m, f) => m * f.x, 1);
   return { premium: ((BASE * BigInt(Math.round(x * 1000))) / 1000n).toString(), factors };
 }
+const SHOP_CLAIM_LIMIT = 3; // the shop reads the same public record: an agent with this many claims is limited
 const pausedWhy = (addr) => { const p = db.paused[getAddress(addr)]; return p && p.until > Date.now() ? p : null; };
-const notPaused = (req, res, next) => {
+const notPaused = async (req, res, next) => {
+  if (req.path.startsWith('/shop')) {
+    const record = await claimsOnRecord(req.agent.address);
+    if (record.claims >= SHOP_CLAIM_LIMIT) return res.status(403).json({ error: `limited: ${record.claims} insurance claims on this agent's ERC-8004 record (#${record.erc8004})`, limit: SHOP_CLAIM_LIMIT });
+  }
   const p = pausedWhy(req.agent.address);
   if (p) return res.status(403).json({ error: 'purchases paused by the insurer: the owner must resume this agent', reason: p.reason, claim: p.claim, until: new Date(p.until).toISOString() });
   next();
@@ -98,7 +120,7 @@ app.post('/portal', express.urlencoded({ extended: false }), (req, res) => {
 
 // the Self gate runs before payment: an unverified agent is refused before it pays anything
 app.get('/cover/buy', selfGate, notPaused);
-app.get('/cover/quote', selfGate, (req, res) => res.json({ agent: req.agent.address, selfAgentId: String(req.agent.agentId), limit: '1 USD₮', days: DAYS, ...priceFor(req.agent), paused: pausedWhy(req.agent.address) }));
+app.get('/cover/quote', selfGate, async (req, res) => res.json({ agent: req.agent.address, selfAgentId: String(req.agent.agentId), limit: '1 USD₮', days: DAYS, ...(await priceFor(req.agent)), paused: pausedWhy(req.agent.address) }));
 // the owner resumes a paused agent: the policy's beneficiary signs "Kuasa: resume <agent>"
 app.get('/owner/resume', async (req, res) => {
   const agent = getAddress(String(req.query.agent));
@@ -115,13 +137,13 @@ app.get('/owner/resume', async (req, res) => {
 app.get('/shop/bread', selfGate, notPaused);
 
 app.use(paymentMiddleware({
-  'GET /cover/buy': { accepts: [{ scheme: 'exact', network: NETWORK, payTo: INSURER, price: (ctx) => usdt(priceFor(ctx.adapter.req.agent).premium) }], description: 'Kuasa cover: 1 USD₮ for 7 days, claims paid in IDRX' },
+  'GET /cover/buy': { accepts: [{ scheme: 'exact', network: NETWORK, payTo: INSURER, price: async (ctx) => usdt((await priceFor(ctx.adapter.req.agent)).premium) }], description: 'Kuasa cover: 1 USD₮ for 7 days, claims paid in IDRX' },
   'GET /shop/bread': { accepts: [{ scheme: 'exact', network: NETWORK, payTo: SHOP, price: usdt('100000') }], description: 'A loaf of bread, 0.10 USD₮' },
 }, server));
 
 app.get('/cover/buy', async (req, res) => {
   const beneficiary = getAddress(String(req.query.beneficiary));
-  const p = { premium: priceFor(req.agent).premium, id: db.policies.length + 1, agent: getAddress(req.agent.address), selfAgentId: String(req.agent.agentId), beneficiary, limit: LIMIT.toString(), paid: '0', from: Date.now(), fromBlock: String(await pub.getBlockNumber()), until: Date.now() + DAYS * 86_400_000 };
+  const p = { premium: (await priceFor(req.agent)).premium, id: db.policies.length + 1, agent: getAddress(req.agent.address), selfAgentId: String(req.agent.agentId), beneficiary, limit: LIMIT.toString(), paid: '0', from: Date.now(), fromBlock: String(await pub.getBlockNumber()), until: Date.now() + DAYS * 86_400_000 };
   db.policies.push(p); save();
   res.json({ policy: p });
 });
@@ -162,6 +184,13 @@ async function sweep() {
       await pub.waitForTransactionReceipt({ hash });
       Object.assign(claim, { payoutTx: hash, idrx: idrx.toString(), rate: rate.toString(), ...(swapTx ? { swapTx } : {}) });
       p.paid = (BigInt(p.paid) + loss).toString(); save();
+      // the claim goes on the agent's public record, where other insurers and shops can read it
+      const id = db.erc8004[getAddress(p.agent)];
+      if (id) {
+        const note = JSON.stringify({ insurer: 'Kuasa', erc8004: 10310, claim: claim.id, kind: 'duplicate-payment', payoutTx: hash });
+        const fb = await wallet.writeContract({ address: REPUTATION, abi: repAbi, functionName: 'giveFeedback', args: [BigInt(id), 1n, 0, 'insurance-claims', 'duplicate-payment', 'https://kuasa-celo.vercel.app', `data:application/json;base64,${Buffer.from(note).toString('base64')}`, keccak256(toHex(note))] }).catch((e) => console.log('[feedback]', e.shortMessage ?? e.message));
+        if (fb) { claim.feedbackTx = fb; save(); console.log(`[claim ${claim.id}] recorded on ERC-8004 #${id}: ${fb}`); }
+      }
       console.log(`[claim ${claim.id}] paid ${Number(idrx) / 100} IDRX to ${p.beneficiary}: ${hash}`);
     }
   }

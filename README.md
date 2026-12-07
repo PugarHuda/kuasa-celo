@@ -73,3 +73,16 @@ The shopping agent's key comes from its Self Agent ID registration (`.self/agent
 - **Agent Vault: Online & Onchain Checkouts.** The shopping agent signs in to Kuasa's policyholder portal (`/portal`, a plain username and password page) through Agent Vault: it fills the form with mock tokens and the vault's proxy types the real password, which the agent never sees (`src/vault-signin.mjs`). It pays on-chain over x402 under a spend cap.
 
 Not done yet: an Altana session-key wallet (a session grant on Celo needs about 22 CELO of KeyStore registration, more than this run's budget).
+
+## Honest status
+
+Built and run on 7 Dec 2026. Every wallet in the run is ours (listed on the live page); no outside user has bought cover yet. The x402 payments, the Textile swap, both claims and the reputation record are real mainnet transactions (EVIDENCE.md).
+
+## Roadmap
+
+- **More kinds of mistake.** A payment to a shop outside what the owner allowed (a signed spending mandate), a payment above a per-order cap, a refund that never came. The first Kuasa, on Concordium, already covers these.
+- **A market of insurers.** Several insurers quoting the same cover, each posting a bond that anyone can slash when an approved claim stays unpaid (built on Concordium; to port).
+- **Shops that read the record.** The demo shop already limits an agent with three claims on its ERC-8004 record; the same check is a few lines in any x402 seller.
+- **Altana session keys for claims payouts** (`src/altana.mjs`): the operator grants the claims agent an IDRX allowlist, a daily cap and an expiry, revocable in one transaction. Waiting on CELO for the KeyStore registration.
+- **Local currencies beyond IDRX**: cNGN, wBRL and the other Textile corridors, chosen from the policyholder's country.
+

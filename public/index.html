@@ -62,6 +62,18 @@
   <h2>Policies and claims</h2>
   <table><thead><tr><th>Policy</th><th>Agent</th><th>Beneficiary</th><th>Claims</th></tr></thead><tbody id="rows"><tr><td colspan="4">Loading…</td></tr></tbody></table>
 
+  <h2>Who has used it, honestly</h2>
+  <table><thead><tr><th>Wallet</th><th>Role</th><th>Whose</th></tr></thead><tbody>
+    <tr><td><a href="https://celoscan.io/address/0x46Fd29A2fF04AC7cD49f8ffebed296052e4C1a56">0x46Fd…1a56</a></td><td>Kuasa, the insurer (ERC-8004 #10310)</td><td>team</td></tr>
+    <tr><td><a href="https://celoscan.io/address/0xA65E861b074c512Eb6EcDB328465fbB100c7072A">0xA65E…072A</a></td><td>shopping agent, Self Agent ID #295, ERC-8004 #10314</td><td>team (the builder's own passport)</td></tr>
+    <tr><td><a href="https://celoscan.io/address/0xca266031F900E61120CB1FfA809D716fF2E63E04">0xca26…3E04</a></td><td>agent owner, beneficiary of policies 1 and 2</td><td>team</td></tr>
+    <tr><td><a href="https://celoscan.io/address/0x15ac67F37c196b593922187e352dd5D4B6E6082B">0x15ac…082B</a></td><td>demo shop</td><td>team</td></tr>
+  </tbody></table>
+  <p style="font-size:14px;color:var(--muted)">Every wallet above is ours: Kuasa was built and run on 7 Dec 2026, and no outside user has bought cover yet. Outside policyholders will be listed here as they come.</p>
+
+  <h2>Ask for a quote</h2>
+  <p>A verified agent can ask <code>GET /cover/quote</code> (with its Self Agent ID signature) and gets the premium with every factor: agents per person, sanctions proof, and its claims record read from the ERC-8004 Reputation Registry. Agent #295 now pays 0.04 USD₮ instead of 0.02: two paid claims on its record.</p>
+
   <h2>Every transaction carries the tag</h2>
   <p>All of Kuasa's transactions append ERC-8021 attribution <code>celo_d466f29d6df4</code>, set once where the wallet client is built. Full list: <a href="https://github.com/PugarHuda/kuasa-celo/blob/master/EVIDENCE.md">EVIDENCE.md</a>. Code: <a href="https://github.com/PugarHuda/kuasa-celo">github.com/PugarHuda/kuasa-celo</a>.</p>
 </main>
