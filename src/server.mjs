@@ -172,10 +172,10 @@ app.get('/check', async (req, res) => { try { res.json(await checkPayment(req.qu
 app.get('/cover/quote', selfGate, async (req, res) => res.json({ agent: req.agent.address, selfAgentId: String(req.agent.agentId), limit: '1 USD₮', days: DAYS, ...(await priceFor(req.agent)), paused: pausedWhy(req.agent.address) }));
 // the owner resumes a paused agent: the policy's beneficiary signs "Kuasa: resume <agent>"
 app.get('/owner/resume', async (req, res) => {
-  const agent = getAddress(String(req.query.agent));
+  let agent; try { agent = getAddress(String(req.query.agent)); } catch { return res.status(400).json({ error: 'agent must be an address' }); }
   const owners = new Set(db.policies.filter((p) => p.agent === agent).map((p) => p.beneficiary));
   for (const owner of owners) {
-    if (await verifyMessage({ address: owner, message: `Kuasa: resume ${agent}`, signature: String(req.query.sig) })) {
+    if (await verifyMessage({ address: owner, message: `Kuasa: resume ${agent}`, signature: String(req.query.sig) }).catch(() => false)) { // a malformed signature is a refusal, not a crash
       delete db.paused[agent]; save();
       return res.json({ resumed: agent, by: owner });
     }
