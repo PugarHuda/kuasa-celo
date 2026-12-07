@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kuasa: your agents, your claims</title>
+<link rel="icon" href="logo.png">
+<style>
+  body { margin:0; font:16px/1.6 system-ui, sans-serif; color:#13231c; background:#f6f4ee; }
+  main { max-width: 900px; margin: 0 auto; padding: 40px 20px 60px; }
+  h1 { font: 700 36px/1.15 Georgia, serif; margin: 0 0 8px; }
+  h2 { font: 700 22px Georgia, serif; margin: 24px 0 6px; }
+  .card { background:#fff; border:1px solid #d9ded6; border-radius:12px; padding:16px 20px; margin:14px 0; }
+  input { font: 15px ui-monospace, monospace; padding: 9px 10px; width: min(100%, 470px); border:1px solid #b9c2bb; border-radius: 8px; }
+  button { background:#0f3d2e; color:#fff; border:0; border-radius:8px; padding:10px 16px; font:600 15px system-ui; cursor:pointer; margin: 4px 6px 4px 0; }
+  button:focus-visible, input:focus-visible, a:focus-visible { outline: 3px solid #b7791f; outline-offset: 2px; }
+  a { color:#0f3d2e; } .muted { color:#53625a; font-size:14px; } .bad { color:#9b2c2c; font-weight:600; } .ok { color:#276749; font-weight:600; }
+  pre { background:#10201a; color:#e7efe9; padding:12px; border-radius:8px; white-space:pre-wrap; font-size:13px; }
+</style>
+</head>
+<body>
+<main>
+  <p><a href="/">← Kuasa</a></p>
+  <h1>Your agents, your claims</h1>
+  <p>Enter the wallet named as beneficiary on your policies (or connect it). You see each insured agent, its claims, its public ERC-8004 record, and whether Kuasa has paused it. Only you can resume it: you sign <code>Kuasa: resume &lt;agent&gt;</code>, no transaction, no gas.</p>
+  <label for="owner">Owner wallet</label><br>
+  <input id="owner" value="0xca266031F900E61120CB1FfA809D716fF2E63E04" spellcheck="false">
+  <button id="show">Show my agents</button><button id="connect">Connect wallet</button>
+  <div id="out" aria-live="polite"></div>
+</main>
+<script type="module">
+const $ = (id) => document.getElementById(id);
+const tx = (h) => h ? `<a href="https://celoscan.io/tx/${h}">${h.slice(0, 10)}…</a>` : '';
+const record = async (agent) => {
+  const r = await (await fetch('/mcp', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'kuasa_agent_record', arguments: { agent } } }) })).json();
+  return JSON.parse(r.result.content[0].text);
+};
+async function show() {
+  const owner = $('owner').value.trim().toLowerCase();
+  if (!/^0x[0-9a-f]{40}$/.test(owner)) { $('out').innerHTML = '<p class="bad">That is not a wallet address.</p>'; return; }
+  $('out').textContent = 'Reading…';
+  const db = await (await fetch('/policies')).json();
+  const mine = db.policies.filter((p) => p.beneficiary.toLowerCase() === owner);
+  if (!mine.length) { $('out').innerHTML = '<p>No policy names this wallet as beneficiary yet.</p>'; return; }
+  const agents = [...new Set(mine.map((p) => p.agent))];
+  const cards = await Promise.all(agents.map(async (agent) => {
+    const pol = mine.filter((p) => p.agent === agent);
+    const claims = db.claims.filter((c) => pol.some((p) => p.id === c.policy));
+    const paused = db.paused?.[agent];
+    const rec = await record(agent).catch(() => ({ claims: '?' }));
+    const stopped = paused && paused.until > Date.now();
+    return `<section class="card"><h2>Agent <a href="https://celoscan.io/address/${agent}">${agent.slice(0, 6)}…${agent.slice(-4)}</a></h2>
+      <p>${stopped ? `<span class="bad">Paused by Kuasa</span> after claim ${paused.claim} (${paused.reason}), until ${new Date(paused.until).toISOString().slice(0, 16)}Z.` : '<span class="ok">Active</span>: Kuasa lets it shop.'}
+      ERC-8004 record: <b>${rec.claims}</b> claim(s)${rec.claims >= 3 ? ' (shops that read the record refuse it)' : ''}.</p>
+      <p class="muted">Policies: ${pol.map((p) => `#${p.id} (${Number(p.limit) / 1e6} USD₮ cover, until ${new Date(p.until).toISOString().slice(0, 10)})`).join(', ')}</p>
+      <ul>${claims.map((c) => `<li>Claim ${c.id}${c.void ? ' (void)' : ''}: ${c.kind ?? 'duplicate-payment'}, ${(Number(c.idrx) / 100).toLocaleString()} IDRX paid to you ${tx(c.payoutTx)}</li>`).join('') || '<li>No claims.</li>'}</ul>
+      ${stopped ? `<button data-agent="${agent}" class="resume">Resume this agent (sign)</button>` : ''}</section>`;
+  }));
+  $('out').innerHTML = cards.join('') + '<pre id="log" hidden></pre>';
+  document.querySelectorAll('.resume').forEach((b) => (b.onclick = () => resume(b.dataset.agent)));
+}
+async function resume(agent) {
+  const log = $('log'); log.hidden = false;
+  if (!window.ethereum) { log.textContent = `No wallet in this browser. Sign "Kuasa: resume ${agent}" with the owner wallet and open /owner/resume?agent=${agent}&sig=<signature>.`; return; }
+  try {
+    const [from] = await window.ethereum.request({ method: 'eth_requestAccounts' });
+    const msg = `Kuasa: resume ${agent}`;
+    const sig = await window.ethereum.request({ method: 'personal_sign', params: ['0x' + [...new TextEncoder().encode(msg)].map((b) => b.toString(16).padStart(2, '0')).join(''), from] });
+    const r = await fetch(`/owner/resume?agent=${agent}&sig=${sig}`);
+    log.textContent = `HTTP ${r.status}\n${await r.text()}`;
+    if (r.ok) show();
+  } catch (e) { log.textContent = e.message; }
+}
+$('show').onclick = show;
+$('connect').onclick = async () => {
+  if (!window.ethereum) { $('out').innerHTML = '<p class="bad">No wallet found in this browser; paste the address instead.</p>'; return; }
+  const [a] = await window.ethereum.request({ method: 'eth_requestAccounts' }); $('owner').value = a; show();
+};
+show();
+</script>
+</body>
+</html>
