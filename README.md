@@ -1,5 +1,66 @@
-# Upah
+# Kuasa on Celo
 
-An agent that pays Indonesian freelancers in rupiah stablecoin (IDRX) for a small business, on Celo mainnet.
+**When your AI agent pays twice, its insurance pays you back, in rupiah.**
 
-Built for Celo's "Agents Open for Business" hackathon (Loops House), from 7 Dec 2026. Work in progress.
+Agents now spend real money on their own, and they get things wrong: they pay twice, or they pay the wrong shop. Nobody carries that loss today. Kuasa is an insurer for agents on Celo mainnet:
+
+- **Only agents a real person stands behind can buy cover.** Every request carries a Self Agent ID signature; Kuasa checks on-chain that a verified human (18+) is behind the agent. An agent without one is refused before it pays anything.
+- **Cover is paid per request over x402**, in USD₮. Kuasa runs its own x402 facilitator, so each settlement is a Celo transaction carrying the event's attribution tag.
+- **Claims are paid in IDRX**, Indonesia's rupiah stablecoin, from a claims reserve that Kuasa converts from USD₮ on **Textile FX** (RFQ v2).
+- **The insurer watches the chain.** When an insured agent pays the same shop the same amount twice within ten minutes, Kuasa finds the pair in the USD₮ transfer logs and pays the policy's beneficiary, with no claim form.
+
+It is the Celo version of [Kuasa Cover](https://github.com/PugarHuda/kuasa), first built on Concordium. The idea carries over; this code was written for this hackathon, from 7 Dec 2026.
+
+## On Celo mainnet
+
+| What | Where |
+|---|---|
+| Kuasa's agent, ERC-8004 #10310 (Identity Registry `0x8004A169…a432`) | wallet `0x46Fd29A2fF04AC7cD49f8ffebed296052e4C1a56`, [registration tx](https://celoscan.io/tx/0xbb087b907f3f847b651fa86fca64ec6d2e1f49a67f39bab0767add3c12086aae) (tag `celo_d466f29d6df4`, checked with `verifyTx`) |
+| The shopping agent, Self Agent ID #295 (registry `0xaC3DF9AB…5944`), proven 18+ from a passport in the Self app | agent `0xA65E861b074c512Eb6EcDB328465fbB100c7072A` |
+| Demo shop | `0x15ac67F37c196b593922187e352dd5D4B6E6082B` |
+
+The run's transactions are listed in [EVIDENCE.md](EVIDENCE.md).
+
+## How it works
+
+```
+shopping agent (Self Agent ID #295)
+   │  GET /cover/buy   + Self Agent ID signature
+   ▼
+Kuasa ── Self gate: verified human, 18+?  no → 401, nothing paid
+   │     yes → 402: pay 0.02 USD₮ over x402 → Kuasa's facilitator settles (tagged) → policy
+   │
+   │  the agent shops over x402 at the demo shop … and pays twice
+   ▼
+Kuasa sweep: two equal USD₮ transfers agent → shop within 600 blocks
+   → claim → IDRX transfer to the beneficiary (rate from Textile FX)
+```
+
+| File | |
+|---|---|
+| `src/chain.mjs` | the one place the wallet client is built: `withAttribution('celo_d466f29d6df4')` tags every transaction |
+| `src/register-8004.mjs` | ERC-8004 registration from the agent's own wallet |
+| `src/server.mjs` | Self Agent ID gate, x402 seller and local facilitator, demo shop, duplicate sweep and IDRX claim payout |
+| `src/textile.mjs` | Textile FX RFQ v2, keyless: EIP-712 `TakerControl` proof, approve, `transactions.swap`, submit |
+| `src/agent.mjs` | the shopping agent: Self Agent ID signatures on every request, x402 payments under a spend cap |
+| `src/demo.mjs` | the whole story, step by step |
+
+## Run it
+
+```bash
+npm install
+echo "AGENT_KEY=0x…" > .env; echo "SHOP_KEY=0x…" >> .env
+node src/register-8004.mjs                       # once
+node src/server.mjs                              # Kuasa on :4402
+node src/demo.mjs <beneficiary address>          # reserve, fund, cover, shop twice, claim
+curl localhost:4402/policies                     # policies, claims, refusals
+```
+
+The shopping agent's key comes from its Self Agent ID registration (`.self/agent.json`): `requestRegistration({ mode: 'wallet-free', network: 'mainnet', disclosures: { minimumAge: 18 } })` prints a QR for the Self app.
+
+## Tracks
+
+- **Self Agent ID: Verified Agent Payments.** Self Agent ID decides which agents Kuasa serves: only an agent with a fresh human proof (18+) is offered cover, and only then is it asked to pay over x402.
+- **Stablecoin Corridors (Textile FX).** USD₮ → IDRX on Textile FX funds the claims reserve; claims reach the policy's beneficiary in IDRX.
+
+Not done: an Altana session-key wallet (a session grant on Celo needs about 22 CELO of KeyStore registration, more than this run's budget) and Agent Vault.
