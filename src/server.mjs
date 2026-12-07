@@ -118,6 +118,7 @@ const MCP_TOOLS = [
   { name: 'kuasa_overview', description: 'What Kuasa is, its agents on Celo mainnet (ERC-8004 ids, Self Agent ID), prices and the attribution tag.', inputSchema: { type: 'object', properties: {} } },
   { name: 'kuasa_claims', description: 'Every policy and claim Kuasa has paid: the duplicate payment pair, the IDRX payout and the Celoscan links.', inputSchema: { type: 'object', properties: {} } },
   { name: 'kuasa_agent_record', description: "Read an agent's public claims record from the ERC-8004 Reputation Registry on Celo mainnet (the record Kuasa prices from and the shop limits on).", inputSchema: { type: 'object', properties: { agent: { type: 'string', description: 'agent address, e.g. 0xA65E861b074c512Eb6EcDB328465fbB100c7072A' } }, required: ['agent'] } },
+  { name: 'kuasa_check_payment', description: 'Before an agent pays: would this USD₮ payment be a mistake Kuasa covers (the same amount to the same address in the last ten minutes, or an address outside the policy allowlist)? Read-only, from Celo mainnet.', inputSchema: { type: 'object', properties: { agent: { type: 'string' }, to: { type: 'string' }, amount: { type: 'string', description: 'USD₮ units (6 decimals), e.g. 10000 = 0.01' } }, required: ['agent', 'to', 'amount'] } },
   { name: 'kuasa_try_gate', description: 'Ask Kuasa for cover without a Self Agent ID signature, as an unverified agent would, and see the refusal (nothing is paid).', inputSchema: { type: 'object', properties: {} } },
 ];
 const tx = (h) => (h ? `https://celoscan.io/tx/${h}` : null);
@@ -125,6 +126,7 @@ async function mcpTool(name, args = {}) {
   if (name === 'kuasa_overview') return { name: 'Kuasa', what: 'Insurance for AI agents on Celo mainnet: only agents a verified person stands behind (Self Agent ID, 18+) can buy cover, over x402; Self Agent ID also sets the price; a double payment is found on-chain and paid in IDRX (Textile FX); the agent is then paused until its owner resumes it; claims go on the ERC-8004 reputation of the agent.', insurer: { wallet: INSURER, erc8004: 10310 }, shoppingAgent: { wallet: '0xA65E861b074c512Eb6EcDB328465fbB100c7072A', selfAgentId: 295, erc8004: 10314 }, altanaClaimsWallet: '0x79C3aE79B73335Fcb01D1aF9B0E0a49f3C85ECE3', attributionTag: 'celo_d466f29d6df4', basePremium: '0.02 USD₮ for 1 USD₮ of cover, 7 days', live: 'https://kuasa-celo.vercel.app', claimsPage: 'https://kuasa-celo.vercel.app/claims.html', evidence: 'https://github.com/PugarHuda/kuasa-celo/blob/master/EVIDENCE.md' };
   if (name === 'kuasa_claims') return db.claims.map((c) => ({ claim: c.id, policy: c.policy, kind: c.kind ?? 'duplicate-payment', ...(c.void ? { void: c.void } : {}), loss: `${Number(c.loss) / 1e6} USD₮`, paid: `${Number(c.idrx) / 100} IDRX`, firstPayment: tx(c.txA), duplicate: tx(c.txB), payout: tx(c.payoutTx), recorded: tx(c.feedbackTx) }));
   if (name === 'kuasa_agent_record') { const r = await claimsOnRecord(getAddress(String(args.agent))); return { ...r, shopLimitsAt: SHOP_CLAIM_LIMIT, registry: REPUTATION, tag: 'insurance-claims' }; }
+  if (name === 'kuasa_check_payment') return checkPayment(args.agent, args.to, args.amount);
   if (name === 'kuasa_try_gate') { const r = await fetch(`https://kuasa-celo.vercel.app/cover/buy?beneficiary=${INSURER}`); return { status: r.status, body: await r.text(), meaning: 'refused before any payment: no Self Agent ID signature' }; }
   throw new Error(`unknown tool ${name}`);
 }
@@ -156,6 +158,17 @@ app.post('/portal', express.urlencoded({ extended: false }), (req, res) => {
 
 // the Self gate runs before payment: an unverified agent is refused before it pays anything
 app.get('/cover/buy', selfGate, notPaused);
+// prevention before cover: an agent asks before it pays, and Kuasa says whether the payment would be a mistake
+async function checkPayment(agent, to, amount) {
+  [agent, to] = [getAddress(String(agent)), getAddress(String(to))];
+  const value = BigInt(String(amount));
+  const head = await pub.getBlockNumber();
+  const recent = await pub.getLogs({ address: USDT, event: TRANSFER, args: { from: agent, to }, fromBlock: head - 600n, toBlock: head });
+  const same = recent.find((l) => l.args.value === value);
+  const unapproved = ![SHOP, INSURER].map(getAddress).includes(to);
+  return { agent, to, amount: `${Number(value) / 1e6} USD₮`, duplicate: same ? { tx: same.transactionHash } : false, unapprovedPayee: unapproved, advice: same || unapproved ? 'do not pay: Kuasa would treat this as a mistake' : 'ok to pay' };
+}
+app.get('/check', async (req, res) => { try { res.json(await checkPayment(req.query.agent, req.query.to, req.query.amount)); } catch (e) { res.status(400).json({ error: e.shortMessage ?? e.message }); } });
 app.get('/cover/quote', selfGate, async (req, res) => res.json({ agent: req.agent.address, selfAgentId: String(req.agent.agentId), limit: '1 USD₮', days: DAYS, ...(await priceFor(req.agent)), paused: pausedWhy(req.agent.address) }));
 // the owner resumes a paused agent: the policy's beneficiary signs "Kuasa: resume <agent>"
 app.get('/owner/resume', async (req, res) => {

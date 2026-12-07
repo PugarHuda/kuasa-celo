@@ -31,6 +31,10 @@
     {
       "source": "/mcp",
       "destination": "/api/index.mjs"
+    },
+    {
+      "source": "/check",
+      "destination": "/api/index.mjs"
     }
   ],
   "framework": null,

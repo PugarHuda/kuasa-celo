@@ -83,6 +83,10 @@ The shopping agent's key comes from its Self Agent ID registration (`.self/agent
 
 Built and run on 7 Dec 2026. Every wallet in the run is ours (listed on the live page); no outside user has bought cover yet. The x402 payments, the Textile swap, both claims and the reputation record are real mainnet transactions (EVIDENCE.md).
 
+## Ask before paying
+
+`GET /check?agent=&to=&amount=` and the MCP tool `kuasa_check_payment` tell an agent, before it pays, whether the payment would be a mistake Kuasa covers (the same amount to the same address within ten minutes, or a payee outside the policy allowlist). Read-only, from Celo mainnet.
+
 ## Roadmap
 
 - **More kinds of mistake.** Done: a payment to an address outside the policy's allowlist (claim 5). It counts only payments the agent itself sent, never to the agent's or the beneficiary's own wallet, and pays at most 0.10 USD₮ a claim, because an agent could still pay a wallet its owner secretly controls (owner attestation before payout is the fix). Next: an allowlist the owner signs per policy, a payment above a per-order cap, a refund that never came. The first Kuasa, on Concordium, already covers these.
