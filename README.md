@@ -19,7 +19,7 @@ It is the Celo version of [Kuasa Cover](https://github.com/PugarHuda/kuasa), fir
 | The shopping agent, Self Agent ID #295 (registry `0xaC3DF9AB…5944`), proven 18+ from a passport in the Self app | agent `0xA65E861b074c512Eb6EcDB328465fbB100c7072A` |
 | Demo shop | `0x15ac67F37c196b593922187e352dd5D4B6E6082B` |
 
-The run's transactions are listed in [EVIDENCE.md](EVIDENCE.md).
+The run's transactions are listed in [EVIDENCE.md](EVIDENCE.md). Demo video: [kuasa-celo.vercel.app/demo.mp4](https://kuasa-celo.vercel.app/demo.mp4). Live app: [kuasa-celo.vercel.app](https://kuasa-celo.vercel.app).
 
 ## How it works
 
@@ -44,6 +44,7 @@ Kuasa sweep: two equal USD₮ transfers agent → shop within 600 blocks
 | `src/textile.mjs` | Textile FX RFQ v2, keyless: EIP-712 `TakerControl` proof, approve, `transactions.swap`, submit |
 | `src/agent.mjs` | the shopping agent: Self Agent ID signatures on every request, x402 payments under a spend cap |
 | `src/demo.mjs` | the whole story, step by step |
+| `src/vault-signin.mjs` | the agent signs in to the policyholder portal through Agent Vault, never seeing the password |
 
 ## Run it
 
@@ -62,5 +63,6 @@ The shopping agent's key comes from its Self Agent ID registration (`.self/agent
 
 - **Self Agent ID: Verified Agent Payments.** Self Agent ID decides which agents Kuasa serves: only an agent with a fresh human proof (18+) is offered cover, and only then is it asked to pay over x402.
 - **Stablecoin Corridors (Textile FX).** USD₮ → IDRX on Textile FX funds the claims reserve; claims reach the policy's beneficiary in IDRX.
+- **Agent Vault: Online & Onchain Checkouts.** The shopping agent signs in to Kuasa's policyholder portal (`/portal`, a plain username and password page) through Agent Vault: it fills the form with mock tokens and the vault's proxy types the real password, which the agent never sees (`src/vault-signin.mjs`). It pays on-chain over x402 under a spend cap.
 
-Not done: an Altana session-key wallet (a session grant on Celo needs about 22 CELO of KeyStore registration, more than this run's budget) and Agent Vault.
+Not done yet: an Altana session-key wallet (a session grant on Celo needs about 22 CELO of KeyStore registration, more than this run's budget).
