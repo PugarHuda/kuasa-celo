@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kuasa: insurance for AI agents on Celo</title>
+<link rel="icon" href="logo.png">
+<style>
+  :root { --ink:#13231c; --muted:#53625a; --line:#d9ded6; --bg:#f6f4ee; --accent:#0f3d2e; --gold:#b7791f; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:16px/1.6 system-ui, -apple-system, Segoe UI, Roboto, sans-serif; color:var(--ink); background:var(--bg); }
+  main { max-width: 980px; margin: 0 auto; padding: 40px 20px 60px; }
+  h1 { font: 700 44px/1.1 Georgia, serif; margin: 8px 0 12px; }
+  h2 { font: 700 24px Georgia, serif; margin: 36px 0 10px; }
+  p.lead { font-size: 19px; color: var(--muted); max-width: 720px; }
+  .tag { font: 600 13px ui-monospace, monospace; color: var(--gold); letter-spacing: .04em; }
+  .grid { display:grid; grid-template-columns: repeat(auto-fit, minmax(220px,1fr)); gap: 12px; }
+  .card { background:#fff; border:1px solid var(--line); border-radius: 10px; padding: 14px 16px; }
+  .card b { display:block; font-size: 13px; color: var(--muted); font-weight:600; }
+  .num { font: 700 24px Georgia, serif; }
+  button { background: var(--accent); color:#fff; border:0; border-radius: 8px; padding: 10px 16px; font: 600 15px system-ui; cursor:pointer; }
+  button:focus-visible, a:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+  pre { background:#10201a; color:#e7efe9; padding: 12px; border-radius: 8px; overflow:auto; white-space: pre-wrap; font-size: 13px; }
+  a { color: var(--accent); }
+  table { width:100%; border-collapse: collapse; background:#fff; border:1px solid var(--line); border-radius:10px; overflow:hidden; }
+  td, th { text-align:left; padding: 8px 10px; border-bottom:1px solid var(--line); font-size: 14px; vertical-align: top; }
+  code { font-size: 13px; }
+  ol li { margin: 6px 0; }
+</style>
+</head>
+<body>
+<main>
+  <div class="tag">LIVE ON CELO MAINNET · ERC-8004 AGENT #10310</div>
+  <h1>When your AI agent pays twice, its insurance pays you back, in rupiah.</h1>
+  <p class="lead">Kuasa insures what AI agents spend. Only agents a verified person stands behind (Self Agent ID) can buy cover, over x402. When an insured agent pays the same shop twice, Kuasa finds it on-chain and pays the claim in IDRX, converted on Textile FX.</p>
+
+  <h2>Kuasa right now</h2>
+  <div class="grid" id="live">
+    <div class="card"><b>Claims reserve (IDRX)</b><span class="num" id="idrx">…</span></div>
+    <div class="card"><b>Premium pool (USD₮)</b><span class="num" id="usdt">…</span></div>
+    <div class="card"><b>Policies sold</b><span class="num" id="np">…</span></div>
+    <div class="card"><b>Claims paid</b><span class="num" id="nc">…</span></div>
+  </div>
+  <p style="font-size:14px;color:var(--muted)">Balances are read from Celo mainnet in your browser (forno.celo.org). Insurer wallet <a href="https://celoscan.io/address/0x46Fd29A2fF04AC7cD49f8ffebed296052e4C1a56">0x46Fd…1a56</a>.</p>
+
+  <h2>Try the gate</h2>
+  <p>Ask Kuasa for cover as an agent with no Self Agent ID. It is refused before any payment is asked for.</p>
+  <button id="try">Ask for cover without a Self Agent ID</button>
+  <pre id="out" aria-live="polite">The answer appears here.</pre>
+  <p style="font-size:14px;color:var(--muted)">An agent with a Self Agent ID signs the same request (<code>SelfAgent.signRequest</code>) and gets <code>402 Payment Required</code> instead: 0.02 USD₮ over x402, settled by Kuasa's own facilitator.</p>
+
+  <h2>How a claim gets paid</h2>
+  <ol>
+    <li><b>A person verifies once.</b> Their agent gets a Self Agent ID from a passport scan in the Self app (18+). Shopping agent <a href="https://celoscan.io/address/0xA65E861b074c512Eb6EcDB328465fbB100c7072A">#295</a>.</li>
+    <li><b>The agent buys cover over x402.</b> Kuasa checks the Self Agent ID signature first, then asks 0.02 USD₮ for 1 USD₮ of cover over 7 days.</li>
+    <li><b>Kuasa keeps its reserve in rupiah.</b> USD₮ → IDRX on Textile FX: <a href="https://celoscan.io/tx/0xac989f90c681400d9787c91fb4e7947a544ccc03e12c003353d5762f5e7e4a38">1 USD₮ → 18,570.88 IDRX</a>.</li>
+    <li><b>The agent pays twice.</b> Two equal USD₮ payments to one shop within ten minutes.</li>
+    <li><b>Kuasa pays the claim.</b> It finds the pair in the transfer logs and sends IDRX to the policy's beneficiary. No form.</li>
+  </ol>
+
+  <h2>Policies and claims</h2>
+  <table><thead><tr><th>Policy</th><th>Agent</th><th>Beneficiary</th><th>Claims</th></tr></thead><tbody id="rows"><tr><td colspan="4">Loading…</td></tr></tbody></table>
+
+  <h2>Every transaction carries the tag</h2>
+  <p>All of Kuasa's transactions append ERC-8021 attribution <code>celo_d466f29d6df4</code>, set once where the wallet client is built. Full list: <a href="https://github.com/PugarHuda/kuasa-celo/blob/master/EVIDENCE.md">EVIDENCE.md</a>. Code: <a href="https://github.com/PugarHuda/kuasa-celo">github.com/PugarHuda/kuasa-celo</a>.</p>
+</main>
+<script type="module">
+const RPC = 'https://forno.celo.org', INSURER = '0x46Fd29A2fF04AC7cD49f8ffebed296052e4C1a56';
+const bal = async (token, dec) => {
+  const data = '0x70a08231' + INSURER.slice(2).toLowerCase().padStart(64, '0');
+  const r = await (await fetch(RPC, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'eth_call', params: [{ to: token, data }, 'latest'] }) })).json();
+  return (Number(BigInt(r.result)) / 10 ** dec).toLocaleString('en-US', { maximumFractionDigits: 2 });
+};
+bal('0x18Bc5bcC660cf2B9cE3cd51a404aFe1a0cBD3C22', 2).then((v) => (document.getElementById('idrx').textContent = v)).catch(() => {});
+bal('0x48065fbBE25f71C9282ddf5e1cD6D6A887483D5e', 6).then((v) => (document.getElementById('usdt').textContent = v)).catch(() => {});
+const tx = (h) => h ? `<a href="https://celoscan.io/tx/${h}">${h.slice(0, 10)}…</a>` : '';
+const short = (a) => `<a href="https://celoscan.io/address/${a}">${a.slice(0, 6)}…${a.slice(-4)}</a>`;
+fetch('/policies').then((r) => r.json()).then((db) => {
+  document.getElementById('np').textContent = db.policies.length;
+  document.getElementById('nc').textContent = db.claims.filter((c) => c.payoutTx).length;
+  document.getElementById('rows').innerHTML = db.policies.map((p) => {
+    const cs = db.claims.filter((c) => c.policy === p.id).map((c) => `duplicate ${tx(c.txA)} + ${tx(c.txB)} → ${(Number(c.idrx || 0) / 100).toLocaleString()} IDRX ${tx(c.payoutTx)}`).join('<br>') || 'none';
+    return `<tr><td>#${p.id}<br><small>${new Date(p.from).toISOString().slice(0, 16)}Z</small></td><td>${short(p.agent)}<br><small>Self Agent ID #${p.selfAgentId}</small></td><td>${short(p.beneficiary)}</td><td>${cs}</td></tr>`;
+  }).join('') || '<tr><td colspan="4">No policies yet.</td></tr>';
+}).catch(() => {});
+document.getElementById('try').onclick = async () => {
+  const out = document.getElementById('out'); out.textContent = 'Asking…';
+  const r = await fetch('/cover/buy?beneficiary=0x46Fd29A2fF04AC7cD49f8ffebed296052e4C1a56');
+  out.textContent = `HTTP ${r.status}\n${await r.text()}`;
+};
+</script>
+</body>
+</html>

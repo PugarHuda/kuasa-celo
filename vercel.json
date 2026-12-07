@@ -1,0 +1,27 @@
+{
+  "rewrites": [
+    {
+      "source": "/cover/:path*",
+      "destination": "/api/index.mjs"
+    },
+    {
+      "source": "/shop/:path*",
+      "destination": "/api/index.mjs"
+    },
+    {
+      "source": "/policies",
+      "destination": "/api/index.mjs"
+    },
+    {
+      "source": "/api",
+      "destination": "/api/index.mjs"
+    }
+  ],
+  "framework": null,
+  "buildCommand": "",
+  "functions": {
+    "api/index.mjs": {
+      "includeFiles": "data/**"
+    }
+  }
+}

@@ -1,0 +1,8 @@
+.env
+.self
+.self/
+tools
+node_modules
+/logo.png
+src
+build

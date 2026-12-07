@@ -4,6 +4,7 @@
 // - A demo shop sells over x402. When an insured agent pays twice for the same order, Kuasa finds the pair on-chain
 //   and pays the claim in IDRX (rupiah stablecoin) to the policy's beneficiary, from a reserve converted on Textile FX.
 import express from 'express';
+import { fileURLToPath } from 'node:url';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { erc20Abi, getAddress, parseAbiItem } from 'viem';
 import { x402Facilitator } from '@x402/core/facilitator';
@@ -37,9 +38,10 @@ const facilitator = new x402Facilitator().register(NETWORK, new FacilitatorSchem
 const server = new x402ResourceServer(facilitator).register(NETWORK, new ServerScheme());
 
 // --- state ---
-const DB = new URL('../data/policies.json', import.meta.url);
-const db = existsSync(DB) ? JSON.parse(readFileSync(DB, 'utf8')) : { policies: [], claims: [], refused: [] };
-const save = () => writeFileSync(DB, JSON.stringify(db, null, 2));
+const SEED = new URL('../data/policies.json', import.meta.url);
+const DB = process.env.VERCEL ? '/tmp/policies.json' : SEED; // serverless: the repo's record is read-only, new entries go to /tmp
+const db = existsSync(DB) ? JSON.parse(readFileSync(DB, 'utf8')) : existsSync(SEED) ? JSON.parse(readFileSync(SEED, 'utf8')) : { policies: [], claims: [], refused: [] };
+const save = () => { try { writeFileSync(DB, JSON.stringify(db, null, 2)); } catch {} };
 
 // --- Self Agent ID: decides who gets served ---
 const verifier = SelfAgentVerifier.create().network('mainnet').requireAge(18).sybilLimit(0).build();
@@ -53,10 +55,11 @@ const selfGate = (req, res, next) => verifier.auth()(req, res, (err) => {
 });
 
 const app = express();
+app.use(express.static(fileURLToPath(new URL('../public/', import.meta.url))));
 app.use(express.json({ verify: (req, _res, buf) => { req.rawBody = buf; } }));
 app.use((req, _res, next) => { if (!req.rawBody) req.rawBody = Buffer.alloc(0); next(); });
 
-app.get('/', (_req, res) => res.json({ name: 'Kuasa', erc8004: { registry: '0x8004A169FB4a3325136EB29fA0ceB6D2e539a432', agentId: 10310 }, insurer: INSURER, premium: '0.02 USD₮', cover: '1 USD₮ for 7 days', claimsPaidIn: 'IDRX' }));
+app.get('/api', (_req, res) => res.json({ name: 'Kuasa', erc8004: { registry: '0x8004A169FB4a3325136EB29fA0ceB6D2e539a432', agentId: 10310 }, insurer: INSURER, premium: '0.02 USD₮', cover: '1 USD₮ for 7 days', claimsPaidIn: 'IDRX' }));
 app.get('/policies', (_req, res) => res.json(db));
 
 // the Self gate runs before payment: an unverified agent is refused before it pays anything
@@ -68,9 +71,9 @@ app.use(paymentMiddleware({
   'GET /shop/bread': { accepts: [{ scheme: 'exact', network: NETWORK, payTo: SHOP, price: usdt('100000') }], description: 'A loaf of bread, 0.10 USD₮' },
 }, server));
 
-app.get('/cover/buy', (req, res) => {
+app.get('/cover/buy', async (req, res) => {
   const beneficiary = getAddress(String(req.query.beneficiary));
-  const p = { id: db.policies.length + 1, agent: req.agent.agentAddress, selfAgentId: String(req.agent.agentId), beneficiary, limit: LIMIT.toString(), paid: '0', from: Date.now(), until: Date.now() + DAYS * 86_400_000 };
+  const p = { id: db.policies.length + 1, agent: getAddress(req.agent.address), selfAgentId: String(req.agent.agentId), beneficiary, limit: LIMIT.toString(), paid: '0', from: Date.now(), fromBlock: String(await pub.getBlockNumber()), until: Date.now() + DAYS * 86_400_000 };
   db.policies.push(p); save();
   res.json({ policy: p });
 });
@@ -85,7 +88,7 @@ const TRANSFER = parseAbiItem('event Transfer(address indexed from, address inde
 async function sweep() {
   const head = await pub.getBlockNumber();
   for (const p of db.policies.filter((x) => x.until > Date.now())) {
-    const logs = await pub.getLogs({ address: USDT, event: TRANSFER, args: { from: p.agent, to: SHOP }, fromBlock: head - 3000n, toBlock: head });
+    const logs = await pub.getLogs({ address: USDT, event: TRANSFER, args: { from: p.agent, to: SHOP }, fromBlock: [head - 3000n, BigInt(p.fromBlock ?? 0)].reduce((a, b) => (a > b ? a : b)), toBlock: head }); // only payments made under the policy
     for (let i = 1; i < logs.length; i++) {
       const [a, b] = [logs[i - 1], logs[i]];
       if (a.args.value !== b.args.value || b.blockNumber - a.blockNumber > 600n) continue;
@@ -105,7 +108,9 @@ async function sweep() {
     }
   }
 }
-setInterval(() => sweep().catch((e) => console.log('[sweep]', e.message)), 60_000);
-
-const port = Number(process.env.PORT ?? 4402);
-app.listen(port, () => console.log(`Kuasa on ${port}; insurer ${INSURER}; shop ${SHOP}`));
+export default app;
+if (!process.env.VERCEL) {
+  setInterval(() => sweep().catch((e) => console.log('[sweep]', e.message)), 60_000);
+  const port = Number(process.env.PORT ?? 4402);
+  app.listen(port, () => console.log(`Kuasa on ${port}; insurer ${INSURER}; shop ${SHOP}`));
+}

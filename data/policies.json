@@ -1,0 +1,30 @@
+{
+  "policies": [
+    {
+      "id": 1,
+      "selfAgentId": "295",
+      "beneficiary": "0xca266031F900E61120CB1FfA809D716fF2E63E04",
+      "limit": "1000000",
+      "paid": "100000",
+      "from": 1796613915077,
+      "until": 1797218715077,
+      "agent": "0xA65E861b074c512Eb6EcDB328465fbB100c7072A",
+      "premiumTx": "0x688806d8611ee87bdbdb5c307b93a97fceefbdbde154b08f80a863a051566803",
+      "fromBlock": "84713158"
+    }
+  ],
+  "claims": [
+    {
+      "id": 1,
+      "policy": 1,
+      "txA": "0x2df614c14a646550408f5656574b9d9aebbbfecca3647be60a35c02eebe99cc6",
+      "txB": "0x3835e4bc12ae67b5d7f4f5f3f7538e515505be83049a71564a1318788fcf071f",
+      "loss": "100000",
+      "at": 1796614135371,
+      "payoutTx": "0xbc810eeb8cdd901ef35e89fa8b05a1ae82462b5ec2789b5862dee1f42585b13d",
+      "idrx": "185258",
+      "rate": "1852581"
+    }
+  ],
+  "refused": []
+}

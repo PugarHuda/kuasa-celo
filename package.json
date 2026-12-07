@@ -4,7 +4,11 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "test": "echo \"Error: no test specified\" && exit 1",
+    "start": "node src/server.mjs",
+    "demo": "node src/demo.mjs",
+    "build:api": "esbuild src/server.mjs --bundle --platform=node --format=esm --target=node22 --outfile=api/index.mjs --banner:js=\"import { createRequire as __cr } from 'module'; const require = __cr(import.meta.url);\"",
+    "evidence": "node scripts/evidence.mjs"
   },
   "keywords": [],
   "author": "",
@@ -20,5 +24,11 @@
     "@x402/fetch": "^2.33.0",
     "express": "^5.3.0",
     "viem": "^2.58.10"
+  },
+  "engines": {
+    "node": "24.x"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2"
   }
 }
