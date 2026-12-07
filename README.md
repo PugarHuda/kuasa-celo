@@ -8,6 +8,10 @@ Agents now spend real money on their own, and they get things wrong: they pay tw
 - **Cover is paid per request over x402**, in USD₮. Kuasa runs its own x402 facilitator, so each settlement is a Celo transaction carrying the event's attribution tag.
 - **Claims are paid in IDRX**, Indonesia's rupiah stablecoin, from a claims reserve that Kuasa converts from USD₮ on **Textile FX** (RFQ v2).
 - **The insurer watches the chain.** When an insured agent pays the same shop the same amount twice within ten minutes, Kuasa finds the pair in the USD₮ transfer logs and pays the policy's beneficiary, with no claim form.
+- **Self Agent ID also sets the price.** `GET /cover/quote` shows the premium and every factor: how many agents the person behind it runs, a sanctions check if disclosed, and the agent's claims history (×1.5 per paid claim). The x402 price is computed per request from the same function.
+- **A mistake stops the agent.** After a double payment the agent is paused at the shop (a third purchase is refused, 403) until its owner signs `Kuasa: resume <agent>`.
+- **A claims record others can read.** The shopping agent has its own ERC-8004 identity (#10314); Kuasa writes each paid claim to the ERC-8004 Reputation Registry against it.
+- **Claims of $1 or more** are converted on Textile FX for that claim; smaller ones come out of the IDRX reserve at Textile's quoted rate.
 
 It is the Celo version of [Kuasa Cover](https://github.com/PugarHuda/kuasa), first built on Concordium. The idea carries over; this code was written for this hackathon, from 7 Dec 2026.
 
@@ -44,6 +48,9 @@ Kuasa sweep: two equal USD₮ transfers agent → shop within 600 blocks
 | `src/textile.mjs` | Textile FX RFQ v2, keyless: EIP-712 `TakerControl` proof, approve, `transactions.swap`, submit |
 | `src/agent.mjs` | the shopping agent: Self Agent ID signatures on every request, x402 payments under a spend cap |
 | `src/demo.mjs` | the whole story, step by step |
+| `src/reputation.mjs` | the shopping agent's ERC-8004 identity, and Kuasa's claims feedback on the Reputation Registry |
+| `src/owner.mjs` | the owner resumes a paused agent with a signed message |
+| `src/altana.mjs` | claims payouts from an Altana smart agentic wallet under a session key (waiting for CELO) |
 | `src/vault-signin.mjs` | the agent signs in to the policyholder portal through Agent Vault, never seeing the password |
 
 ## Run it
