@@ -74,8 +74,9 @@ async function claimsOnRecord(addr) {
   const clients = await pub.readContract({ address: REPUTATION, abi: repAbi, functionName: 'getClients', args: [BigInt(id)] }).catch(() => []);
   if (!clients.length) return { erc8004: id, claims: 0 };
   // getSummary averages (and truncates: entries of 2 and 1 give 1), so the record is the sum of every unrevoked entry
-  const [, , values] = await pub.readContract({ address: REPUTATION, abi: repAbi, functionName: 'readAllFeedback', args: [BigInt(id), clients, 'insurance-claims', '', false] }).catch(() => [[], [], []]);
-  return { erc8004: id, claims: values.reduce((n, v) => n + Number(v), 0) };
+  const [, , values, decimals] = await pub.readContract({ address: REPUTATION, abi: repAbi, functionName: 'readAllFeedback', args: [BigInt(id), clients, 'insurance-claims', '', false] }).catch(() => [[], [], [], []]);
+  // anyone can write feedback: an entry counts 0 to 10 claims, so a negative value cannot erase the record
+  return { erc8004: id, claims: Math.floor(values.reduce((n, v, i) => n + Math.min(10, Math.max(0, Number(v) / 10 ** Number(decimals[i] ?? 0))), 0)) };
 }
 /** The premium for a verified agent, with every factor that moved it. */
 async function priceFor(agent) {
