@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kuasa: every claim, with its proof</title>
+<link rel="icon" href="logo.png">
+<style>
+  body { margin:0; font:16px/1.6 system-ui, sans-serif; color:#13231c; background:#f6f4ee; }
+  main { max-width: 980px; margin: 0 auto; padding: 40px 20px 60px; }
+  h1 { font: 700 38px/1.15 Georgia, serif; margin: 0 0 8px; }
+  h2 { font: 700 24px Georgia, serif; margin: 0 0 6px; }
+  .claim { background:#fff; border:1px solid #d9ded6; border-radius:12px; padding:18px 20px; margin:18px 0; }
+  dl { display:grid; grid-template-columns: 220px 1fr; gap:6px 14px; margin:12px 0 0; }
+  dt { color:#53625a; font-weight:600; }
+  dd { margin:0; word-break: break-all; }
+  a { color:#0f3d2e; }
+  .counts { display:grid; grid-template-columns: repeat(auto-fit,minmax(200px,1fr)); gap:12px; margin:18px 0; }
+  .counts div { background:#fff; border:1px solid #d9ded6; border-radius:10px; padding:12px 16px; }
+  .counts b { display:block; font-size:13px; color:#53625a; } .counts span { font: 700 26px Georgia, serif; }
+</style>
+</head>
+<body>
+<main>
+  <p><a href="/">← Kuasa</a></p>
+  <h1>Every claim, with its proof</h1>
+  <p>Each claim below was found by Kuasa on Celo mainnet (two equal USD₮ payments from an insured agent to one shop within ten minutes) and paid in IDRX without a claim form. Every hash opens on Celoscan.</p>
+  <div class="counts" id="counts"></div>
+  <div id="claims">Loading…</div>
+</main>
+<script type="module">
+const TEAM = new Set(['0x46Fd29A2fF04AC7cD49f8ffebed296052e4C1a56', '0xA65E861b074c512Eb6EcDB328465fbB100c7072A', '0xca266031F900E61120CB1FfA809D716fF2E63E04', '0x15ac67F37c196b593922187e352dd5D4B6E6082B', '0x79C3aE79B73335Fcb01D1aF9B0E0a49f3C85ECE3'].map((a) => a.toLowerCase()));
+const tx = (h) => h ? `<a href="https://celoscan.io/tx/${h}">${h}</a>` : '—';
+const addr = (a) => `<a href="https://celoscan.io/address/${a}">${a}</a> (${TEAM.has(a.toLowerCase()) ? 'team' : 'outside the team'})`;
+const db = await (await fetch('/policies')).json();
+const outside = db.policies.filter((p) => !TEAM.has(p.beneficiary.toLowerCase()) || !TEAM.has(p.agent.toLowerCase()));
+document.getElementById('counts').innerHTML = `
+  <div><b>Policies</b><span>${db.policies.length}</span></div>
+  <div><b>Claims paid</b><span>${db.claims.filter((c) => c.payoutTx).length}</span></div>
+  <div><b>Policies held by the team</b><span>${db.policies.length - outside.length}</span></div>
+  <div><b>Policies held outside the team</b><span>${outside.length}</span></div>`;
+document.getElementById('claims').innerHTML = db.claims.map((c) => {
+  const p = db.policies.find((x) => x.id === c.policy) ?? {};
+  return `<section class="claim" id="claim-${c.id}"><h2>Claim ${c.id} · policy ${c.policy}</h2><dl>
+    <dt>Insured agent</dt><dd>${addr(p.agent)} · Self Agent ID #${p.selfAgentId}</dd>
+    <dt>First payment</dt><dd>${tx(c.txA)}</dd>
+    <dt>Same payment again</dt><dd>${tx(c.txB)}</dd>
+    <dt>Loss</dt><dd>${Number(c.loss) / 1e6} USD₮</dd>
+    <dt>Rate (Textile FX quote)</dt><dd>${(Number(c.rate) / 100).toLocaleString()} IDRX per USD₮</dd>
+    <dt>Paid</dt><dd>${(Number(c.idrx) / 100).toLocaleString()} IDRX to ${addr(p.beneficiary)}</dd>
+    <dt>Payout</dt><dd>${tx(c.payoutTx)}</dd>
+    ${c.swapTx ? `<dt>Textile swap for this claim</dt><dd>${tx(c.swapTx)}</dd>` : ''}
+    <dt>On the agent's ERC-8004 record</dt><dd>${c.feedbackTx ? tx(c.feedbackTx) : '<a href="https://celoscan.io/tx/0x3fb6a00b0002c8fe9f6dd5a5f6f3b96559ec4f717635589811313c058cd81ffd">recorded together (claims 1 and 2)</a>'}</dd>
+  </dl></section>`;
+}).join('') || 'No claims yet.';
+</script>
+</body>
+</html>
