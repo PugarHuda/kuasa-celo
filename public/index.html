@@ -73,7 +73,7 @@
   <p style="font-size:14px;color:var(--muted)">Every wallet above is ours: Kuasa was built and run on 7 Dec 2026, and no outside user has bought cover yet. Outside policyholders will be listed here as they come.</p>
 
   <h2>Ask for a quote</h2>
-  <p>A verified agent can ask <code>GET /cover/quote</code> (with its Self Agent ID signature) and gets the premium with every factor: agents per person, sanctions proof, and its claims record read from the ERC-8004 Reputation Registry. Agent #295 now pays 0.05 USD₮ instead of 0.02: three paid claims on its record. With three, the demo shop refuses it too (<code>403 limited: 3 insurance claims on this agent's ERC-8004 record</code>).</p>
+  <p>A verified agent can ask <code>GET /cover/quote</code> (with its Self Agent ID signature) and gets the premium with every factor: agents per person, sanctions proof, and its claims record read from the ERC-8004 Reputation Registry. Agent #295 now pays 0.06 USD₮ instead of 0.02: four valid claims on its record (claim 4, a false positive, was revoked). From three on, the demo shop refuses it too (<code>403 limited: 4 insurance claims on this agent's ERC-8004 record</code>).</p>
 
   <h2>Every transaction carries the tag</h2>
   <p>All of Kuasa's transactions append ERC-8021 attribution <code>celo_d466f29d6df4</code>, set once where the wallet client is built. Full list: <a href="https://github.com/PugarHuda/kuasa-celo/blob/master/EVIDENCE.md">EVIDENCE.md</a>. Code: <a href="https://github.com/PugarHuda/kuasa-celo">github.com/PugarHuda/kuasa-celo</a>.</p>
