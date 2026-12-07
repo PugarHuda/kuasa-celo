@@ -91,6 +91,7 @@ async function priceFor(agent) {
   const x = factors.reduce((m, f) => m * f.x, 1);
   return { premium: ((BASE * BigInt(Math.round(x * 1000))) / 1000n).toString(), factors };
 }
+const UNAPPROVED_CAP = 100_000n; // 0.10 USD₮: the most an unapproved-payee claim pays
 const SHOP_CLAIM_LIMIT = 3; // the shop reads the same public record: an agent with this many claims is limited
 const pausedWhy = (addr) => { const p = db.paused[getAddress(addr)]; return p && p.until > Date.now() ? p : null; };
 const notPaused = async (req, res, next) => {
@@ -199,14 +200,18 @@ async function sweep() {
     const logs = await pub.getLogs({ address: USDT, event: TRANSFER, args: { from: p.agent, to: SHOP }, ...range });
     for (let i = 1; i < logs.length; i++) {
       const [a, b] = [logs[i - 1], logs[i]];
-      if (a.args.value === b.args.value && b.blockNumber - a.blockNumber <= 600n) found.push({ kind: 'duplicate-payment', txA: a.transactionHash, txB: b.transactionHash, loss: b.args.value });
+      if (b.args.value > 0n && a.args.value === b.args.value && b.blockNumber - a.blockNumber <= 600n) found.push({ kind: 'duplicate-payment', txA: a.transactionHash, txB: b.transactionHash, loss: b.args.value });
     }
     // mistake 2: a payment to an address the owner never allowed (the policy's allowlist: the shop and the insurer)
     const allowed = new Set((p.allow ?? [SHOP, INSURER]).map((x) => getAddress(x)));
     for (const l of await pub.getLogs({ address: USDT, event: TRANSFER, args: { from: p.agent }, ...range })) {
       // ponytail: Celo debits gas paid in USD₮ as a transfer to a system address (0x…Ce106A5); every address below 2^64 is protocol, not a payee
       if (BigInt(l.args.to) < 2n ** 64n) continue;
-      if (!allowed.has(getAddress(l.args.to))) found.push({ kind: 'unapproved-payee', txA: null, txB: l.transactionHash, loss: l.args.value, payee: getAddress(l.args.to) });
+      if (!l.args.value || allowed.has(getAddress(l.args.to)) || [p.agent, p.beneficiary].map(getAddress).includes(getAddress(l.args.to))) continue; // no zero-value logs, no paying the policyholder's own wallets
+      if (getAddress((await pub.getTransaction({ hash: l.transactionHash })).from) !== getAddress(p.agent)) continue; // the agent itself sent it, not someone's transferFrom
+      // ponytail: capped at 0.10 USD₮ a claim, because an agent can still pay a wallet its owner secretly controls; owner attestation before payout is the upgrade
+      if (l.args.value > UNAPPROVED_CAP) continue;
+      found.push({ kind: 'unapproved-payee', txA: null, txB: l.transactionHash, loss: l.args.value, payee: getAddress(l.args.to) });
     }
     for (const f of found) {
       if (db.claims.some((c) => c.txB === f.txB && (c.payee ?? null) === (f.payee ?? null))) continue; // one tx can hold several transfers

@@ -85,7 +85,7 @@ Built and run on 7 Dec 2026. Every wallet in the run is ours (listed on the live
 
 ## Roadmap
 
-- **More kinds of mistake.** Done: a payment to an address outside the policy's allowlist (claim 5). Next: an allowlist the owner signs per policy, a payment above a per-order cap, a refund that never came. The first Kuasa, on Concordium, already covers these.
+- **More kinds of mistake.** Done: a payment to an address outside the policy's allowlist (claim 5). It counts only payments the agent itself sent, never to the agent's or the beneficiary's own wallet, and pays at most 0.10 USD₮ a claim, because an agent could still pay a wallet its owner secretly controls (owner attestation before payout is the fix). Next: an allowlist the owner signs per policy, a payment above a per-order cap, a refund that never came. The first Kuasa, on Concordium, already covers these.
 - **A market of insurers.** Several insurers quoting the same cover, each posting a bond that anyone can slash when an approved claim stays unpaid (built on Concordium; to port).
 - **Shops that read the record.** The demo shop already limits an agent with three claims on its ERC-8004 record; the same check is a few lines in any x402 seller.
 - **A fresh Altana session.** The sweep already pays every claim through the Altana session key when one is granted (`payIdrx` in `src/altana.mjs`), and falls back to the reserve wallet otherwise. Ours was revoked on purpose, and claim 3 shows the revoke holding: Altana refused the old key and the claim was paid from the reserve. A new grant needs about 11 CELO for Altana's key registration.
