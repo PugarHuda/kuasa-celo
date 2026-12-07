@@ -157,7 +157,7 @@ app.get('/shop/bread', (_req, res) => {
 const TRANSFER = parseAbiItem('event Transfer(address indexed from, address indexed to, uint256 value)');
 async function sweep() {
   const head = await pub.getBlockNumber();
-  for (const p of db.policies.filter((x) => x.until > Date.now())) {
+  for (const p of db.policies.filter((x) => x.until > Date.now()).sort((x, y) => y.id - x.id)) { // newest cover first
     const logs = await pub.getLogs({ address: USDT, event: TRANSFER, args: { from: p.agent, to: SHOP }, fromBlock: [head - 3000n, BigInt(p.fromBlock ?? 0)].reduce((a, b) => (a > b ? a : b)), toBlock: head }); // only payments made under the policy
     for (let i = 1; i < logs.length; i++) {
       const [a, b] = [logs[i - 1], logs[i]];
