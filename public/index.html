@@ -54,7 +54,7 @@
     <li><b>A person verifies once.</b> Their agent gets a Self Agent ID from a passport scan in the Self app (18+). Shopping agent <a href="https://celoscan.io/address/0xA65E861b074c512Eb6EcDB328465fbB100c7072A">#295</a>.</li>
     <li><b>The agent buys cover over x402.</b> Kuasa checks the Self Agent ID signature first, then asks 0.02 USD₮ for 1 USD₮ of cover over 7 days.</li>
     <li><b>Kuasa keeps its reserve in rupiah.</b> USD₮ → IDRX on Textile FX: <a href="https://celoscan.io/tx/0xac989f90c681400d9787c91fb4e7947a544ccc03e12c003353d5762f5e7e4a38">1 USD₮ → 18,570.88 IDRX</a>.</li>
-    <li><b>The agent pays twice.</b> Two equal USD₮ payments to one shop within ten minutes (a 0.01 USD₮ loaf in the latest round).</li>
+    <li><b>The agent makes a mistake.</b> It pays twice, or it pays an address its owner never allowed (the policy allows the shop and Kuasa).</li>
     <li><b>Kuasa pays the claim.</b> It finds the pair in the transfer logs and sends IDRX to the policy's beneficiary. No form.</li>
     <li><b>The agent is stopped.</b> Its next purchase is refused until its owner signs to resume it, and its next premium is higher: Self Agent ID sets the price, from the agent's claims record on ERC-8004.</li>
   </ol>
@@ -91,9 +91,9 @@ const tx = (h) => h ? `<a href="https://celoscan.io/tx/${h}">${h.slice(0, 10)}�
 const short = (a) => `<a href="https://celoscan.io/address/${a}">${a.slice(0, 6)}…${a.slice(-4)}</a>`;
 fetch('/policies').then((r) => r.json()).then((db) => {
   document.getElementById('np').textContent = db.policies.length;
-  document.getElementById('nc').textContent = db.claims.filter((c) => c.payoutTx).length;
+  document.getElementById('nc').textContent = db.claims.filter((c) => c.payoutTx && !c.void).length;
   document.getElementById('rows').innerHTML = db.policies.map((p) => {
-    const cs = db.claims.filter((c) => c.policy === p.id).map((c) => `duplicate ${tx(c.txA)} + ${tx(c.txB)} → ${(Number(c.idrx || 0) / 100).toLocaleString()} IDRX ${tx(c.payoutTx)}`).join('<br>') || 'none';
+    const cs = db.claims.filter((c) => c.policy === p.id).map((c) => `${c.kind === 'unapproved-payee' ? `paid an address the owner never allowed ${tx(c.txB)}` : `duplicate ${tx(c.txA)} + ${tx(c.txB)}`} → ${(Number(c.idrx || 0) / 100).toLocaleString()} IDRX ${tx(c.payoutTx)}${c.void ? ' (void: a false positive, see the claims page)' : ''}`).join('<br>') || 'none';
     return `<tr><td>#${p.id}<br><small>${new Date(p.from).toISOString().slice(0, 16)}Z</small></td><td>${short(p.agent)}<br><small>Self Agent ID #${p.selfAgentId}</small></td><td>${short(p.beneficiary)}</td><td>${cs}</td></tr>`;
   }).join('') || '<tr><td colspan="4">No policies yet.</td></tr>';
 }).catch(() => {});

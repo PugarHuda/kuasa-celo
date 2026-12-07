@@ -24,7 +24,7 @@
 <main>
   <p><a href="/">← Kuasa</a></p>
   <h1>Every claim, with its proof</h1>
-  <p>Each claim below was found by Kuasa on Celo mainnet (two equal USD₮ payments from an insured agent to one shop within ten minutes) and paid in IDRX without a claim form. Every hash opens on Celoscan.</p>
+  <p>Each claim below was found by Kuasa on Celo mainnet (two equal USD₮ payments from an insured agent to one shop within ten minutes, or a payment to an address the owner never allowed) and paid in IDRX without a claim form. Every hash opens on Celoscan.</p>
   <div class="counts" id="counts"></div>
   <div id="claims">Loading…</div>
 </main>
@@ -36,15 +36,14 @@ const db = await (await fetch('/policies')).json();
 const outside = db.policies.filter((p) => !TEAM.has(p.beneficiary.toLowerCase()) || !TEAM.has(p.agent.toLowerCase()));
 document.getElementById('counts').innerHTML = `
   <div><b>Policies</b><span>${db.policies.length}</span></div>
-  <div><b>Claims paid</b><span>${db.claims.filter((c) => c.payoutTx).length}</span></div>
+  <div><b>Claims paid</b><span>${db.claims.filter((c) => c.payoutTx && !c.void).length}</span></div>
   <div><b>Policies held by the team</b><span>${db.policies.length - outside.length}</span></div>
   <div><b>Policies held outside the team</b><span>${outside.length}</span></div>`;
 document.getElementById('claims').innerHTML = db.claims.map((c) => {
   const p = db.policies.find((x) => x.id === c.policy) ?? {};
-  return `<section class="claim" id="claim-${c.id}"><h2>Claim ${c.id} · policy ${c.policy}</h2><dl>
+  return `<section class="claim" id="claim-${c.id}"><h2>Claim ${c.id} · policy ${c.policy}${c.void ? ' · void' : ''}</h2>${c.void ? `<p><b>Void:</b> ${c.void} Revoked: ${tx(c.revokeTx)}</p>` : ''}<dl>
     <dt>Insured agent</dt><dd>${addr(p.agent)} · Self Agent ID #${p.selfAgentId}</dd>
-    <dt>First payment</dt><dd>${tx(c.txA)}</dd>
-    <dt>Same payment again</dt><dd>${tx(c.txB)}</dd>
+    ${c.kind === 'unapproved-payee' ? `<dt>Mistake</dt><dd>paid ${addr(c.payee)}, an address the owner never allowed</dd><dt>Payment</dt><dd>${tx(c.txB)}</dd>` : `<dt>First payment</dt><dd>${tx(c.txA)}</dd><dt>Same payment again</dt><dd>${tx(c.txB)}</dd>`}
     <dt>Loss</dt><dd>${Number(c.loss) / 1e6} USD₮</dd>
     <dt>Rate (Textile FX quote)</dt><dd>${(Number(c.rate) / 100).toLocaleString()} IDRX per USD₮</dd>
     <dt>Paid</dt><dd>${(Number(c.idrx) / 100).toLocaleString()} IDRX to ${addr(p.beneficiary)}</dd>

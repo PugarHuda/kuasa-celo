@@ -84,7 +84,7 @@ async function priceFor(agent) {
   const n = Number(agent.agentCount ?? 1n);
   if (n > 1) factors.push({ name: 'agents per person', x: 1 + 0.25 * (n - 1), why: `the person behind it runs ${n} Self agents` });
   if (agent.credentials?.ofac?.some?.(Boolean)) factors.push({ name: 'sanctions screening proven', x: 0.9, why: 'OFAC check disclosed in the Self proof' });
-  const local = db.claims.filter((c) => c.payoutTx && db.policies.find((p) => p.id === c.policy)?.agent === getAddress(agent.address)).length;
+  const local = db.claims.filter((c) => c.payoutTx && !c.void && db.policies.find((p) => p.id === c.policy)?.agent === getAddress(agent.address)).length;
   const record = await claimsOnRecord(agent.address);
   const claims = Math.max(local, record.claims);
   if (claims) factors.push({ name: 'claims history', x: 1 + 0.5 * claims, why: `${claims} paid claim(s): ${record.erc8004 ? `ERC-8004 #${record.erc8004} reputation record` : 'Kuasa book'}` });
@@ -193,18 +193,30 @@ const TRANSFER = parseAbiItem('event Transfer(address indexed from, address inde
 async function sweep() {
   const head = await pub.getBlockNumber();
   for (const p of db.policies.filter((x) => x.until > Date.now()).sort((x, y) => y.id - x.id)) { // newest cover first
-    const logs = await pub.getLogs({ address: USDT, event: TRANSFER, args: { from: p.agent, to: SHOP }, fromBlock: [head - 3000n, BigInt(p.fromBlock ?? 0)].reduce((a, b) => (a > b ? a : b)), toBlock: head }); // only payments made under the policy
+    const range = { fromBlock: [head - 3000n, BigInt(p.fromBlock ?? 0)].reduce((a, b) => (a > b ? a : b)), toBlock: head }; // only payments made under the policy
+    const found = [];
+    // mistake 1: the same payment twice to the shop within ten minutes
+    const logs = await pub.getLogs({ address: USDT, event: TRANSFER, args: { from: p.agent, to: SHOP }, ...range });
     for (let i = 1; i < logs.length; i++) {
       const [a, b] = [logs[i - 1], logs[i]];
-      if (a.args.value !== b.args.value || b.blockNumber - a.blockNumber > 600n) continue;
-      if (db.claims.some((c) => c.txB === b.transactionHash)) continue;
-      const loss = b.args.value;
+      if (a.args.value === b.args.value && b.blockNumber - a.blockNumber <= 600n) found.push({ kind: 'duplicate-payment', txA: a.transactionHash, txB: b.transactionHash, loss: b.args.value });
+    }
+    // mistake 2: a payment to an address the owner never allowed (the policy's allowlist: the shop and the insurer)
+    const allowed = new Set((p.allow ?? [SHOP, INSURER]).map((x) => getAddress(x)));
+    for (const l of await pub.getLogs({ address: USDT, event: TRANSFER, args: { from: p.agent }, ...range })) {
+      // ponytail: Celo debits gas paid in USD₮ as a transfer to a system address (0x…Ce106A5); every address below 2^64 is protocol, not a payee
+      if (BigInt(l.args.to) < 2n ** 64n) continue;
+      if (!allowed.has(getAddress(l.args.to))) found.push({ kind: 'unapproved-payee', txA: null, txB: l.transactionHash, loss: l.args.value, payee: getAddress(l.args.to) });
+    }
+    for (const f of found) {
+      if (db.claims.some((c) => c.txB === f.txB && (c.payee ?? null) === (f.payee ?? null))) continue; // one tx can hold several transfers
+      const loss = f.loss;
       if (BigInt(p.paid) + loss > BigInt(p.limit)) continue;
-      const claim = { id: db.claims.length + 1, policy: p.id, txA: a.transactionHash, txB: b.transactionHash, loss: loss.toString(), at: Date.now() };
+      const claim = { id: db.claims.length + 1, policy: p.id, kind: f.kind, txA: f.txA, txB: f.txB, ...(f.payee ? { payee: f.payee } : {}), loss: loss.toString(), at: Date.now() };
       db.claims.push(claim); save();
-      console.log(`[claim ${claim.id}] duplicate ${a.transactionHash} / ${b.transactionHash}: paying in IDRX`);
+      console.log(`[claim ${claim.id}] ${f.kind} ${f.txB}: paying in IDRX`);
       // the agent made a mistake: stop it at the shop until its owner resumes it (24 h here)
-      db.paused[getAddress(p.agent)] = { reason: 'duplicate-payment', claim: claim.id, until: Date.now() + 86_400_000 }; save();
+      db.paused[getAddress(p.agent)] = { reason: f.kind, claim: claim.id, until: Date.now() + 86_400_000 }; save();
       let idrx, rate, swapTx;
       if (loss >= 1_000_000n) {
         // a claim of $1 or more is converted on Textile FX for this claim (Textile's floor is $1)
@@ -225,8 +237,8 @@ async function sweep() {
       // the claim goes on the agent's public record, where other insurers and shops can read it
       const id = db.erc8004[getAddress(p.agent)];
       if (id) {
-        const note = JSON.stringify({ insurer: 'Kuasa', erc8004: 10310, claim: claim.id, kind: 'duplicate-payment', payoutTx: hash });
-        const fb = await wallet.writeContract({ address: REPUTATION, abi: repAbi, functionName: 'giveFeedback', args: [BigInt(id), 1n, 0, 'insurance-claims', 'duplicate-payment', 'https://kuasa-celo.vercel.app', `data:application/json;base64,${Buffer.from(note).toString('base64')}`, keccak256(toHex(note))] }).catch((e) => console.log('[feedback]', e.shortMessage ?? e.message));
+        const note = JSON.stringify({ insurer: 'Kuasa', erc8004: 10310, claim: claim.id, kind: f.kind, payoutTx: hash });
+        const fb = await wallet.writeContract({ address: REPUTATION, abi: repAbi, functionName: 'giveFeedback', args: [BigInt(id), 1n, 0, 'insurance-claims', f.kind, 'https://kuasa-celo.vercel.app', `data:application/json;base64,${Buffer.from(note).toString('base64')}`, keccak256(toHex(note))] }).catch((e) => console.log('[feedback]', e.shortMessage ?? e.message));
         if (fb) { claim.feedbackTx = fb; save(); console.log(`[claim ${claim.id}] recorded on ERC-8004 #${id}: ${fb}`); }
       }
       console.log(`[claim ${claim.id}] paid ${Number(idrx) / 100} IDRX to ${p.beneficiary}: ${hash}`);

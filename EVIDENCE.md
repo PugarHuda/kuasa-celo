@@ -30,6 +30,12 @@ Every row is a Celo mainnet transaction. "Tag" is what `verifyTx` from `@celo/at
 | x402: the same loaf again (the mistake), round 3 | [0xf016f4c1…](https://celoscan.io/tx/0xf016f4c1f13194ba4269231d71ec89e530944fb578fbf6038e8cd91869e0ccd2) | success | celo_d466f29d6df4 |
 | Claim 3 paid in IDRX (185.36) by the sweep; the revoked Altana key was refused first ("Key hash … is unknown"), so it fell back to the reserve | [0x740a2c1a…](https://celoscan.io/tx/0x740a2c1addb35a89b68f5f5139bf8a8fcae302ff275583ffaa001a987e9efdf9) | success | celo_d466f29d6df4 |
 | Claim 3 on agent #10314 ERC-8004 reputation, written by the sweep; the shop now refuses the agent (403, 3 claims) | [0xbe2f848b…](https://celoscan.io/tx/0xbe2f848bffd315e6a7005a0bd2df4a762727300baedacc950ae697b83b6dc2cf) | success | celo_d466f29d6df4 |
+| Mistake 2: the insured agent sends 0.004 USD₮ to an address its owner never allowed (our Altana wallet standing in for an unknown merchant) | [0x8c4d97df…](https://celoscan.io/tx/0x8c4d97df9c657f31f2de2d55c319a6cad287e610a4bc186654c91278e2d5a86d) | success | celo_d466f29d6df4 |
+| Claim 4, VOID: a false positive (the gas the agent paid in USD₮ is debited as a transfer to a Celo system address); 23.56 IDRX paid before the fix | [0x6710e871…](https://celoscan.io/tx/0x6710e871852f4cdce95270951e316d9c45751e346d45d2b97aecc39ede482dd9) | success | celo_d466f29d6df4 |
+| Claim 4 written to the ERC-8004 record (later revoked) | [0x6c9a48fa…](https://celoscan.io/tx/0x6c9a48fa10885c5d9b6f4f1a6525638569b815313933d9a5f668b72c1b1c5cfd) | success | celo_d466f29d6df4 |
+| Kuasa revokes claim 4 on the agent ERC-8004 record (revokeFeedback, index 3) | [0x4bec84f1…](https://celoscan.io/tx/0x4bec84f12a1e7a460a44873e2c21121a6170345ee804dd0435f310824844a92c) | success | celo_d466f29d6df4 |
+| Claim 5 paid in IDRX (73.85) for the unapproved payment, found by the sweep | [0x2b8a1ebb…](https://celoscan.io/tx/0x2b8a1ebb2959a3c9fe8329f213d2c2664cf092701968c72f07850e15efe2bbb6) | success | celo_d466f29d6df4 |
+| Claim 5 on the agent ERC-8004 record (tag2 unapproved-payee) | [0x1378a33d…](https://celoscan.io/tx/0x1378a33dcb26b9672fee89f23e7274cb7247727deaab484e4f3a17e39b86773c) | success | celo_d466f29d6df4 |
 
 Agents: Kuasa (ERC-8004 #10310) `0x46Fd29A2fF04AC7cD49f8ffebed296052e4C1a56`; shopping agent (Self Agent ID #295) `0xA65E861b074c512Eb6EcDB328465fbB100c7072A`; demo shop `0x15ac67F37c196b593922187e352dd5D4B6E6082B`.
 

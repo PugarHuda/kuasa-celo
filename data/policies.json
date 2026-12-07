@@ -31,7 +31,7 @@
       "selfAgentId": "295",
       "beneficiary": "0xca266031F900E61120CB1FfA809D716fF2E63E04",
       "limit": "1000000",
-      "paid": "10000",
+      "paid": "15276",
       "from": 1796630512891,
       "fromBlock": "84729753",
       "until": 1797235313108
@@ -72,10 +72,48 @@
       "idrx": "18536",
       "rate": "1853611",
       "feedbackTx": "0xbe2f848bffd315e6a7005a0bd2df4a762727300baedacc950ae697b83b6dc2cf"
+    },
+    {
+      "id": 4,
+      "policy": 3,
+      "kind": "unapproved-payee",
+      "txA": null,
+      "txB": "0x8c4d97df9c657f31f2de2d55c319a6cad287e610a4bc186654c91278e2d5a86d",
+      "payee": "0x000000000000000000000000000000000Ce106A5",
+      "loss": "1276",
+      "at": 1796630973520,
+      "via": "reserve",
+      "payoutTx": "0x6710e871852f4cdce95270951e316d9c45751e346d45d2b97aecc39ede482dd9",
+      "idrx": "2356",
+      "rate": "1846422",
+      "feedbackTx": "0x6c9a48fa10885c5d9b6f4f1a6525638569b815313933d9a5f668b72c1b1c5cfd",
+      "void": "false positive: the agent's gas, paid in USD₮, is debited as a transfer to a Celo system address; the sweep counted it as a payee. Fixed in the sweep; the ERC-8004 entry is revoked.",
+      "revokeTx": "0x4bec84f12a1e7a460a44873e2c21121a6170345ee804dd0435f310824844a92c"
+    },
+    {
+      "id": 5,
+      "policy": 3,
+      "kind": "unapproved-payee",
+      "txA": null,
+      "txB": "0x8c4d97df9c657f31f2de2d55c319a6cad287e610a4bc186654c91278e2d5a86d",
+      "payee": "0x79C3aE79B73335Fcb01D1aF9B0E0a49f3C85ECE3",
+      "loss": "4000",
+      "at": 1796631111154,
+      "via": "reserve",
+      "payoutTx": "0x2b8a1ebb2959a3c9fe8329f213d2c2664cf092701968c72f07850e15efe2bbb6",
+      "idrx": "7385",
+      "rate": "1846422",
+      "feedbackTx": "0x1378a33dcb26b9672fee89f23e7274cb7247727deaab484e4f3a17e39b86773c"
     }
   ],
   "refused": [],
-  "paused": {},
+  "paused": {
+    "0xA65E861b074c512Eb6EcDB328465fbB100c7072A": {
+      "reason": "unapproved-payee",
+      "claim": 5,
+      "until": 1796717511155
+    }
+  },
   "erc8004": {
     "0xA65E861b074c512Eb6EcDB328465fbB100c7072A": "10314"
   }
