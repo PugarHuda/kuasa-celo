@@ -15,6 +15,10 @@
     {
       "source": "/api",
       "destination": "/api/index.mjs"
+    },
+    {
+      "source": "/portal",
+      "destination": "/api/index.mjs"
     }
   ],
   "framework": null,

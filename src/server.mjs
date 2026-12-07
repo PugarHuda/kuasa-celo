@@ -6,6 +6,7 @@
 import express from 'express';
 import seed from '../data/policies.json' with { type: 'json' };
 import { fileURLToPath } from 'node:url';
+import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { erc20Abi, getAddress, parseAbiItem } from 'viem';
 import { x402Facilitator } from '@x402/core/facilitator';
@@ -62,6 +63,18 @@ app.use((req, _res, next) => { if (!req.rawBody) req.rawBody = Buffer.alloc(0); 
 
 app.get('/api', (_req, res) => res.json({ name: 'Kuasa', erc8004: { registry: '0x8004A169FB4a3325136EB29fA0ceB6D2e539a432', agentId: 10310 }, insurer: INSURER, premium: '0.02 USD₮', cover: '1 USD₮ for 7 days', claimsPaidIn: 'IDRX' }));
 app.get('/policies', (_req, res) => res.json(db));
+
+// --- the policyholder portal: a plain sign-in page, where an agent signs in through Agent Vault without seeing the password ---
+const PORTAL_USER = 'pugar';
+const PORTAL_HASH = '0e1d5a86f6b1e5de0cd4736bd84f9e9b37396f63e0254ac47c05f5cae71c9c73'; // sha256 of the password, which lives only in the vault
+const page = (body) => `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Kuasa policyholder portal</title><style>body{font:16px system-ui;max-width:640px;margin:40px auto;padding:0 20px;background:#f6f4ee;color:#13231c}h1{font-family:Georgia,serif}label{display:block;margin:12px 0 4px}input{font:16px system-ui;padding:8px;width:100%;box-sizing:border-box}button{margin-top:16px;background:#0f3d2e;color:#fff;border:0;border-radius:8px;padding:10px 16px;font-weight:600}td{padding:4px 8px;border-bottom:1px solid #ddd}</style></head><body>${body}</body></html>`;
+app.get('/portal', (_req, res) => res.send(page(`<h1>Kuasa policyholder portal</h1><form method="post" action="/portal"><label for="username">Username</label><input id="username" name="username" autocomplete="username"><label for="password">Password</label><input id="password" name="password" type="password" autocomplete="current-password"><button id="signin" type="submit">Sign in</button></form><p id="error" role="alert"></p>`)));
+app.post('/portal', express.urlencoded({ extended: false }), (req, res) => {
+  const ok = req.body?.username === PORTAL_USER && createHash('sha256').update(String(req.body?.password ?? '')).digest('hex') === PORTAL_HASH;
+  if (!ok) return res.status(401).send(page(`<h1>Kuasa policyholder portal</h1><p id="error" role="alert">Wrong username or password.</p><p><a href="/portal">Try again</a></p>`));
+  const rows = db.policies.map((p) => `<tr><td>#${p.id}</td><td>Self Agent ID #${p.selfAgentId}</td><td>${Number(p.limit) / 1e6} USD₮ cover</td><td>${db.claims.filter((c) => c.policy === p.id && c.payoutTx).map((c) => `${(Number(c.idrx) / 100).toLocaleString()} IDRX paid`).join(', ') || 'no claims'}</td></tr>`).join('');
+  res.send(page(`<h1 id="signed-in">Welcome back, ${PORTAL_USER}</h1><p>Your policies with Kuasa:</p><table>${rows}</table>`));
+});
 
 // the Self gate runs before payment: an unverified agent is refused before it pays anything
 app.get('/cover/buy', selfGate);
