@@ -50,7 +50,7 @@ Kuasa sweep: two equal USD₮ transfers agent → shop within 600 blocks
 | `src/demo.mjs` | the whole story, step by step |
 | `src/reputation.mjs` | the shopping agent's ERC-8004 identity, and Kuasa's claims feedback on the Reputation Registry |
 | `src/owner.mjs` | the owner resumes a paused agent with a signed message |
-| `src/altana.mjs` | claims payouts from an Altana smart agentic wallet under a session key (waiting for CELO) |
+| `src/altana.mjs` | claims payouts from an Altana smart agentic wallet under a session key: grant, pay, revoke |
 | `src/vault-signin.mjs` | the agent signs in to the policyholder portal through Agent Vault, never seeing the password |
 
 ## Run it
@@ -72,7 +72,7 @@ The shopping agent's key comes from its Self Agent ID registration (`.self/agent
 - **Stablecoin Corridors (Textile FX).** USD₮ → IDRX on Textile FX funds the claims reserve; claims reach the policy's beneficiary in IDRX.
 - **Agent Vault: Online & Onchain Checkouts.** The shopping agent signs in to Kuasa's policyholder portal (`/portal`, a plain username and password page) through Agent Vault: it fills the form with mock tokens and the vault's proxy types the real password, which the agent never sees (`src/vault-signin.mjs`). It pays on-chain over x402 under a spend cap.
 
-Not done yet: an Altana session-key wallet (a session grant on Celo needs about 22 CELO of KeyStore registration, more than this run's budget).
+- **Altana Smart Agentic Wallets.** Claims payouts from an Altana smart agentic wallet (`0x79C3aE79B73335Fcb01D1aF9B0E0a49f3C85ECE3`, EIP-7702) under a session key the operator grants: allowlist = the IDRX contract only, cap = 5,000 IDRX per day, expiry = 30 days (`src/altana.mjs`). A claim was paid through the session key; a second payment past the cap was refused by Altana (`ExceededSpendLimit`); the key was revoked in one transaction. See EVIDENCE.md.
 
 ## Honest status
 
@@ -83,6 +83,6 @@ Built and run on 7 Dec 2026. Every wallet in the run is ours (listed on the live
 - **More kinds of mistake.** A payment to a shop outside what the owner allowed (a signed spending mandate), a payment above a per-order cap, a refund that never came. The first Kuasa, on Concordium, already covers these.
 - **A market of insurers.** Several insurers quoting the same cover, each posting a bond that anyone can slash when an approved claim stays unpaid (built on Concordium; to port).
 - **Shops that read the record.** The demo shop already limits an agent with three claims on its ERC-8004 record; the same check is a few lines in any x402 seller.
-- **Altana session keys for claims payouts** (`src/altana.mjs`): the operator grants the claims agent an IDRX allowlist, a daily cap and an expiry, revocable in one transaction. Waiting on CELO for the KeyStore registration.
+- **Every claims payout through the Altana session key**, not only the demonstrated one: the sweep calls `client.execute` with the session instead of the insurer's own wallet.
 - **Local currencies beyond IDRX**: cNGN, wBRL and the other Textile corridors, chosen from the policyholder's country.
 

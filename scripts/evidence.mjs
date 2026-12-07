@@ -1,5 +1,5 @@
 import { writeFileSync } from 'node:fs';
-import { verifyTx } from '@celo/attribution-tags';
+import { verifyTx, verifyIntents } from '@celo/attribution-tags';
 import { pub } from '../src/chain.mjs';
 const rows = [
   ['ERC-8004 registration of Kuasa\'s agent (#10310)', '0xbb087b907f3f847b651fa86fca64ec6d2e1f49a67f39bab0767add3c12086aae'],
@@ -16,7 +16,7 @@ const rows = [
 let md = '# Evidence: Kuasa on Celo mainnet\n\nEvery row is a Celo mainnet transaction. "Tag" is what `verifyTx` from `@celo/attribution-tags` reads back from the transaction itself.\n\n| Step | Transaction | Status | Tag |\n|---|---|---|---|\n';
 for (const [what, h] of rows) {
   const r = await pub.getTransactionReceipt({ hash: h });
-  const t = await verifyTx({ client: pub, hash: h }).catch(() => null);
+  const t = (await verifyTx({ client: pub, hash: h }).catch(() => null)) ?? (await verifyIntents({ client: pub, hash: h }).catch(() => []))?.find?.((x) => x.attribution)?.attribution ?? null;
   md += `| ${what} | [${h.slice(0, 10)}…](https://celoscan.io/tx/${h}) | ${r.status} | ${t?.codes?.join(', ') ?? 'none'} |\n`;
   console.log(r.status, t?.codes?.join(','), what);
 }
