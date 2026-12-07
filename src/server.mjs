@@ -8,7 +8,7 @@ import seed from '../data/policies.json' with { type: 'json' };
 import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
-import { erc20Abi, getAddress, parseAbiItem } from 'viem';
+import { erc20Abi, getAddress, parseAbiItem, verifyMessage } from 'viem';
 import { x402Facilitator } from '@x402/core/facilitator';
 import { paymentMiddleware, x402ResourceServer } from '@x402/express';
 import { ExactEvmScheme as ServerScheme } from '@x402/evm/exact/server';
@@ -16,12 +16,11 @@ import { ExactEvmScheme as FacilitatorScheme } from '@x402/evm/exact/facilitator
 import { toFacilitatorEvmSigner } from '@x402/evm';
 import { SelfAgentVerifier } from '@selfxyz/agent-sdk';
 import { account, pub, wallet, shop, USDT, IDRX } from './chain.mjs';
-import { idrxPerUsdt } from './textile.mjs';
+import { idrxPerUsdt, convertToIdrx } from './textile.mjs';
 
 const NETWORK = 'eip155:42220';
 const INSURER = account.address; // ERC-8004 agent #10310
 const SHOP = shop.address; // the demo shop's own wallet
-const PREMIUM = '20000'; // 0.02 USD₮ (6 decimals)
 const LIMIT = 1_000_000n; // 1 USD₮ of cover
 const DAYS = 7;
 const usdt = (amount) => ({ amount, asset: USDT, extra: { name: 'Tether USD', version: '1' } });
@@ -43,6 +42,7 @@ const server = new x402ResourceServer(facilitator).register(NETWORK, new ServerS
 const SEED = new URL('../data/policies.json', import.meta.url);
 const DB = process.env.VERCEL ? '/tmp/policies.json' : SEED; // serverless: the repo's record is read-only, new entries go to /tmp
 const db = existsSync(DB) ? JSON.parse(readFileSync(DB, 'utf8')) : structuredClone(seed); // the record as of the last commit, inlined when bundled
+db.paused ??= {};
 const save = () => { try { writeFileSync(DB, JSON.stringify(db, null, 2)); } catch {} };
 
 // --- Self Agent ID: decides who gets served ---
@@ -55,6 +55,26 @@ const selfGate = (req, res, next) => verifier.auth()(req, res, (err) => {
   }
   next();
 });
+
+// --- underwriting: Self Agent ID decides who is served, and also the price and who is stopped ---
+const BASE = 20_000n; // 2% of 1 USD₮ of cover for 7 days
+/** The premium for a verified agent, with every factor that moved it. */
+function priceFor(agent) {
+  const factors = [{ name: 'base', x: 1, why: '2% of the 1 USD₮ limit, 7 days' }];
+  const n = Number(agent.agentCount ?? 1n);
+  if (n > 1) factors.push({ name: 'agents per person', x: 1 + 0.25 * (n - 1), why: `the person behind it runs ${n} Self agents` });
+  if (agent.credentials?.ofac?.some?.(Boolean)) factors.push({ name: 'sanctions screening proven', x: 0.9, why: 'OFAC check disclosed in the Self proof' });
+  const claims = db.claims.filter((c) => c.payoutTx && db.policies.find((p) => p.id === c.policy)?.agent === getAddress(agent.address)).length;
+  if (claims) factors.push({ name: 'claims history', x: 1 + 0.5 * claims, why: `${claims} paid claim(s) on this agent` });
+  const x = factors.reduce((m, f) => m * f.x, 1);
+  return { premium: ((BASE * BigInt(Math.round(x * 1000))) / 1000n).toString(), factors };
+}
+const pausedWhy = (addr) => { const p = db.paused[getAddress(addr)]; return p && p.until > Date.now() ? p : null; };
+const notPaused = (req, res, next) => {
+  const p = pausedWhy(req.agent.address);
+  if (p) return res.status(403).json({ error: 'purchases paused by the insurer: the owner must resume this agent', reason: p.reason, claim: p.claim, until: new Date(p.until).toISOString() });
+  next();
+};
 
 const app = express();
 app.use(express.static(fileURLToPath(new URL('../public/', import.meta.url))));
@@ -77,17 +97,31 @@ app.post('/portal', express.urlencoded({ extended: false }), (req, res) => {
 });
 
 // the Self gate runs before payment: an unverified agent is refused before it pays anything
-app.get('/cover/buy', selfGate);
-app.get('/shop/bread', (_req, _res, next) => next());
+app.get('/cover/buy', selfGate, notPaused);
+app.get('/cover/quote', selfGate, (req, res) => res.json({ agent: req.agent.address, selfAgentId: String(req.agent.agentId), limit: '1 USD₮', days: DAYS, ...priceFor(req.agent), paused: pausedWhy(req.agent.address) }));
+// the owner resumes a paused agent: the policy's beneficiary signs "Kuasa: resume <agent>"
+app.get('/owner/resume', async (req, res) => {
+  const agent = getAddress(String(req.query.agent));
+  const owners = new Set(db.policies.filter((p) => p.agent === agent).map((p) => p.beneficiary));
+  for (const owner of owners) {
+    if (await verifyMessage({ address: owner, message: `Kuasa: resume ${agent}`, signature: String(req.query.sig) })) {
+      delete db.paused[agent]; save();
+      return res.json({ resumed: agent, by: owner });
+    }
+  }
+  res.status(403).json({ error: 'only the owner named on the policy can resume this agent' });
+});
+// the shop also serves only verified agents, and refuses one its insurer has paused
+app.get('/shop/bread', selfGate, notPaused);
 
 app.use(paymentMiddleware({
-  'GET /cover/buy': { accepts: [{ scheme: 'exact', network: NETWORK, payTo: INSURER, price: usdt(PREMIUM) }], description: 'Kuasa cover: 1 USD₮ for 7 days, claims paid in IDRX' },
+  'GET /cover/buy': { accepts: [{ scheme: 'exact', network: NETWORK, payTo: INSURER, price: (ctx) => usdt(priceFor(ctx.adapter.req.agent).premium) }], description: 'Kuasa cover: 1 USD₮ for 7 days, claims paid in IDRX' },
   'GET /shop/bread': { accepts: [{ scheme: 'exact', network: NETWORK, payTo: SHOP, price: usdt('100000') }], description: 'A loaf of bread, 0.10 USD₮' },
 }, server));
 
 app.get('/cover/buy', async (req, res) => {
   const beneficiary = getAddress(String(req.query.beneficiary));
-  const p = { id: db.policies.length + 1, agent: getAddress(req.agent.address), selfAgentId: String(req.agent.agentId), beneficiary, limit: LIMIT.toString(), paid: '0', from: Date.now(), fromBlock: String(await pub.getBlockNumber()), until: Date.now() + DAYS * 86_400_000 };
+  const p = { premium: priceFor(req.agent).premium, id: db.policies.length + 1, agent: getAddress(req.agent.address), selfAgentId: String(req.agent.agentId), beneficiary, limit: LIMIT.toString(), paid: '0', from: Date.now(), fromBlock: String(await pub.getBlockNumber()), until: Date.now() + DAYS * 86_400_000 };
   db.policies.push(p); save();
   res.json({ policy: p });
 });
@@ -112,11 +146,21 @@ async function sweep() {
       const claim = { id: db.claims.length + 1, policy: p.id, txA: a.transactionHash, txB: b.transactionHash, loss: loss.toString(), at: Date.now() };
       db.claims.push(claim); save();
       console.log(`[claim ${claim.id}] duplicate ${a.transactionHash} / ${b.transactionHash}: paying in IDRX`);
-      const rate = await idrxPerUsdt();
-      const idrx = (loss * rate) / 1_000_000n; // IDRX has 2 decimals
+      // the agent made a mistake: stop it at the shop until its owner resumes it (24 h here)
+      db.paused[getAddress(p.agent)] = { reason: 'duplicate-payment', claim: claim.id, until: Date.now() + 86_400_000 }; save();
+      let idrx, rate, swapTx;
+      if (loss >= 1_000_000n) {
+        // a claim of $1 or more is converted on Textile FX for this claim (Textile's floor is $1)
+        const r = await convertToIdrx(loss);
+        idrx = BigInt(r.bought); swapTx = r.hash; rate = (idrx * 1_000_000n) / BigInt(r.sold);
+      } else {
+        // smaller claims come out of the IDRX reserve, at the rate Textile quotes now
+        rate = await idrxPerUsdt();
+        idrx = (loss * rate) / 1_000_000n; // IDRX has 2 decimals
+      }
       const hash = await wallet.writeContract({ address: IDRX, abi: erc20Abi, functionName: 'transfer', args: [p.beneficiary, idrx] });
       await pub.waitForTransactionReceipt({ hash });
-      Object.assign(claim, { payoutTx: hash, idrx: idrx.toString(), rate: rate.toString() });
+      Object.assign(claim, { payoutTx: hash, idrx: idrx.toString(), rate: rate.toString(), ...(swapTx ? { swapTx } : {}) });
       p.paid = (BigInt(p.paid) + loss).toString(); save();
       console.log(`[claim ${claim.id}] paid ${Number(idrx) / 100} IDRX to ${p.beneficiary}: ${hash}`);
     }

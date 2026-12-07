@@ -19,6 +19,14 @@
     {
       "source": "/portal",
       "destination": "/api/index.mjs"
+    },
+    {
+      "source": "/cover/quote",
+      "destination": "/api/index.mjs"
+    },
+    {
+      "source": "/owner/resume",
+      "destination": "/api/index.mjs"
     }
   ],
   "framework": null,

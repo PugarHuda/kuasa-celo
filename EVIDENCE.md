@@ -13,7 +13,15 @@ Every row is a Celo mainnet transaction. "Tag" is what `verifyTx` from `@celo/at
 | x402: the agent pays for a loaf (0.10 USD₮) | [0x2df614c1…](https://celoscan.io/tx/0x2df614c14a646550408f5656574b9d9aebbbfecca3647be60a35c02eebe99cc6) | success | celo_d466f29d6df4 |
 | x402: the agent pays for the same loaf again (the mistake) | [0x3835e4bc…](https://celoscan.io/tx/0x3835e4bc12ae67b5d7f4f5f3f7538e515505be83049a71564a1318788fcf071f) | success | celo_d466f29d6df4 |
 | Claim 1 paid in IDRX (1,852.58) to the policy's beneficiary, found by Kuasa's sweep | [0xbc810eeb…](https://celoscan.io/tx/0xbc810eeb8cdd901ef35e89fa8b05a1ae82462b5ec2789b5862dee1f42585b13d) | success | celo_d466f29d6df4 |
-| x402 premium on the public app (kuasa-celo.vercel.app): Self Agent ID #295 buys policy 2, settled by the deployed facilitator | [0x0262e740…](https://celoscan.io/tx/0x0262e740ae974ee6a0743a3be1b8a52b0f5f17b43bc01b8f81d19e66ee88b34a) | success | celo_d466f29d6df4 |
+| x402 premium on the public app (kuasa-celo.vercel.app), Self Agent ID #295, settled by the deployed facilitator | [0x0262e740…](https://celoscan.io/tx/0x0262e740ae974ee6a0743a3be1b8a52b0f5f17b43bc01b8f81d19e66ee88b34a) | success | celo_d466f29d6df4 |
+| Shop returns 0.25 USD₮ to the agent (closed loop; gas in USD₮) | [0xdfdfce89…](https://celoscan.io/tx/0xdfdfce891f30b28edcf3153344f6f2ed24d3d5f18acf5d9ee42233a1ea1a310b) | success | celo_d466f29d6df4 |
+| Round 2: risk-priced premium 0.03 USD₮ (×1.5 for one past claim), policy 2 | [0x72b12170…](https://celoscan.io/tx/0x72b121708983e4c8d0d2a546ed83f4b4e26d84a1d7a2d3821c4725fee7424da1) | success | celo_d466f29d6df4 |
+| Round 2: a loaf (0.10 USD₮) | [0x4d02da98…](https://celoscan.io/tx/0x4d02da98b5ce077e3f03faeba88f3716ab55a8aa86c5f5aeb2bdbe634723e90b) | success | celo_d466f29d6df4 |
+| Round 2: the same loaf again | [0xe559313c…](https://celoscan.io/tx/0xe559313cfda22faeaf1e3794afb8c038ed6b00c7cb94b057255f969176aaf41a) | success | celo_d466f29d6df4 |
+| Claim 2 paid, 1,849.87 IDRX; the agent is then paused at the shop (a third loaf is refused, 403) until its owner signs to resume it | [0x3a14bc50…](https://celoscan.io/tx/0x3a14bc504b48607f324afce033356eda99385e5a47b4a67209b956995b570c57) | success | celo_d466f29d6df4 |
+| The shopping agent registers its own ERC-8004 identity (#10314), gas in USD₮ | [0x938e4037…](https://celoscan.io/tx/0x938e4037667d566933dc1c735d0e0e4e4546e777d03cf298880e7a87430eca72) | success | celo_d466f29d6df4 |
+| Kuasa writes the agent's claims record to the ERC-8004 Reputation Registry (2 claims paid, tag insurance-claims) | [0x3fb6a00b…](https://celoscan.io/tx/0x3fb6a00b0002c8fe9f6dd5a5f6f3b96559ec4f717635589811313c058cd81ffd) | success | celo_d466f29d6df4 |
+| A paid call on buy (Reddit search, 0.005 USD₮ over x402 v1, settled by buy's gateway; untagged, as x402 payments are) | [0xd638e9f6…](https://celoscan.io/tx/0xd638e9f6a4e60b4b042f8bc5be56da33bf79c4f63766e897d77e2283b5f00a2a) | success | none |
 
 Agents: Kuasa (ERC-8004 #10310) `0x46Fd29A2fF04AC7cD49f8ffebed296052e4C1a56`; shopping agent (Self Agent ID #295) `0xA65E861b074c512Eb6EcDB328465fbB100c7072A`; demo shop `0x15ac67F37c196b593922187e352dd5D4B6E6082B`.
 

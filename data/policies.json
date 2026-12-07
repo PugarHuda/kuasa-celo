@@ -5,12 +5,24 @@
       "selfAgentId": "295",
       "beneficiary": "0xca266031F900E61120CB1FfA809D716fF2E63E04",
       "limit": "1000000",
-      "paid": "100000",
+      "paid": "200000",
       "from": 1796613915077,
       "until": 1797218715077,
       "agent": "0xA65E861b074c512Eb6EcDB328465fbB100c7072A",
       "premiumTx": "0x688806d8611ee87bdbdb5c307b93a97fceefbdbde154b08f80a863a051566803",
       "fromBlock": "84713158"
+    },
+    {
+      "premium": "30000",
+      "id": 2,
+      "agent": "0xA65E861b074c512Eb6EcDB328465fbB100c7072A",
+      "selfAgentId": "295",
+      "beneficiary": "0xca266031F900E61120CB1FfA809D716fF2E63E04",
+      "limit": "1000000",
+      "paid": "0",
+      "from": 1796617748628,
+      "fromBlock": "84716988",
+      "until": 1797222548844
     }
   ],
   "claims": [
@@ -24,7 +36,19 @@
       "payoutTx": "0xbc810eeb8cdd901ef35e89fa8b05a1ae82462b5ec2789b5862dee1f42585b13d",
       "idrx": "185258",
       "rate": "1852581"
+    },
+    {
+      "id": 2,
+      "policy": 1,
+      "txA": "0x4d02da98b5ce077e3f03faeba88f3716ab55a8aa86c5f5aeb2bdbe634723e90b",
+      "txB": "0xe559313cfda22faeaf1e3794afb8c038ed6b00c7cb94b057255f969176aaf41a",
+      "loss": "100000",
+      "at": 1796617762227,
+      "payoutTx": "0x3a14bc504b48607f324afce033356eda99385e5a47b4a67209b956995b570c57",
+      "idrx": "184987",
+      "rate": "1849873"
     }
   ],
-  "refused": []
+  "refused": [],
+  "paused": {}
 }
