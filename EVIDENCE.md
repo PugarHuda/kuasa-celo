@@ -13,6 +13,7 @@ Every row is a Celo mainnet transaction. "Tag" is what `verifyTx` from `@celo/at
 | x402: the agent pays for a loaf (0.10 USD₮) | [0x2df614c1…](https://celoscan.io/tx/0x2df614c14a646550408f5656574b9d9aebbbfecca3647be60a35c02eebe99cc6) | success | celo_d466f29d6df4 |
 | x402: the agent pays for the same loaf again (the mistake) | [0x3835e4bc…](https://celoscan.io/tx/0x3835e4bc12ae67b5d7f4f5f3f7538e515505be83049a71564a1318788fcf071f) | success | celo_d466f29d6df4 |
 | Claim 1 paid in IDRX (1,852.58) to the policy's beneficiary, found by Kuasa's sweep | [0xbc810eeb…](https://celoscan.io/tx/0xbc810eeb8cdd901ef35e89fa8b05a1ae82462b5ec2789b5862dee1f42585b13d) | success | celo_d466f29d6df4 |
+| x402 premium on the public app (kuasa-celo.vercel.app): Self Agent ID #295 buys policy 2, settled by the deployed facilitator | [0x0262e740…](https://celoscan.io/tx/0x0262e740ae974ee6a0743a3be1b8a52b0f5f17b43bc01b8f81d19e66ee88b34a) | success | celo_d466f29d6df4 |
 
 Agents: Kuasa (ERC-8004 #10310) `0x46Fd29A2fF04AC7cD49f8ffebed296052e4C1a56`; shopping agent (Self Agent ID #295) `0xA65E861b074c512Eb6EcDB328465fbB100c7072A`; demo shop `0x15ac67F37c196b593922187e352dd5D4B6E6082B`.
 

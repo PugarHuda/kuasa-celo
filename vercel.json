@@ -1,11 +1,11 @@
 {
   "rewrites": [
     {
-      "source": "/cover/:path*",
+      "source": "/cover/buy",
       "destination": "/api/index.mjs"
     },
     {
-      "source": "/shop/:path*",
+      "source": "/shop/bread",
       "destination": "/api/index.mjs"
     },
     {
