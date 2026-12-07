@@ -11,7 +11,9 @@ export const USDT = '0x48065fbBE25f71C9282ddf5e1cD6D6A887483D5e';
 export const IDRX = '0x18Bc5bcC660cf2B9cE3cd51a404aFe1a0cBD3C22';
 export const IDENTITY_REGISTRY = '0x8004A169FB4a3325136EB29fA0ceB6D2e539a432';
 
-const key = process.env.AGENT_KEY ?? readFileSync(new URL('../.env', import.meta.url), 'utf8').match(/AGENT_KEY=(0x[0-9a-fA-F]{64})/)[1];
+const env = (n) => process.env[n] ?? readFileSync(new URL('../.env', import.meta.url), 'utf8').match(new RegExp(`${n}=(0x[0-9a-fA-F]{64})`))?.[1];
+const key = env('AGENT_KEY');
+export const shop = privateKeyToAccount(env('SHOP_KEY'));
 export const account = privateKeyToAccount(key);
 export const pub = createPublicClient({ chain: celo, transport: http(RPC) });
 export const wallet = createWalletClient({ account, chain: celo, transport: http(RPC) }).extend(withAttribution(TAG));
